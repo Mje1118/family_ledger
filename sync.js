@@ -116,7 +116,7 @@ const db={
 };
 const user={async isOwner(){return ROLE==='A'}};
 window.claude={use:async n=>{await gate;return n==='db'?db:n==='user'?user:null}};
-window.GK={logout,get code(){return CODE},get role(){return ROLE}};
+window.GK={logout,async wipeTx(){const r=await raw(`/rest/v1/tx?family_id=eq.${FAM}`,{method:'DELETE',headers:{Prefer:'return=minimal'}});if(!r.ok)throw new Error(await errMsg(r));setTimeout(tick,300)},get code(){return CODE},get role(){return ROLE}};
 
 document.addEventListener('DOMContentLoaded',()=>{
   if(!U||!K){show('<h1>설정이 필요해요</h1><p>config.js에 Supabase 주소와 공개 키를 넣어 주세요.</p>');return}

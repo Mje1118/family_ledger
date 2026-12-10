@@ -404,7 +404,7 @@ function Ledger(){
 }
 function Stats(){
   const W=326,H=190,base0=130,k=85.8/1240000;
-  const rate=income.map((v,i)=>saving[i]/v*100);
+  const rate=income.map((v,i)=>v?saving[i]/v*100:0);
   let chart='';
   if(S.stat==='손익'){
     const bw=17,gap=27;
@@ -501,7 +501,7 @@ function Assets(){
   } else if(sub==='주식'){
     body=groupTop('주식·연금',['주식','ISA','연금저축','IRP'])
      +(ao==='합산'?`<section class="card"><div class="row" style="margin-bottom:6px"><div><div class="row" style="gap:8px;justify-content:flex-start"><i class="dot" style="background:var(--c2)"></i><h2 class="t">주식</h2></div><div class="sub">환율 ${fmt(FX)}원 · 시세 15분 지연 가능</div></div><button class="link" data-a="addstock">+ 종목 추가</button></div>
-   <p class="num" style="font-size:20px;font-weight:700">${fmt(sv)}원</p><p class="num ${sv>=sc?'pos':'neg'}" style="font-size:13px;margin-bottom:12px">${sgn(sv-sc)} · ${((sv/sc-1)*100).toFixed(1)}%</p>
+   <p class="num" style="font-size:20px;font-weight:700">${fmt(sv)}원</p><p class="num ${sv>=sc?'pos':'neg'}" style="font-size:13px;margin-bottom:12px">${sgn(sv-sc)} · ${(sc?(sv/sc-1)*100:0).toFixed(1)}%</p>
    <div style="display:flex;gap:16px;align-items:center;margin-bottom:6px">${donut(thItems,96)}${legend(thItems)}</div>
    ${HOLD.map(h=>{const g=val(h)-cost(h);return `<div class="it"><div class="l"><b>${h.tk} · ${h.nm}</b><span class="sub">${h.qty}주 · 매입 ${h.us?'$'+h.buy:fmt(h.buy)+'원'}</span></div><div style="text-align:right"><div class="num" style="font-weight:700">${fmt(val(h))}</div><div class="num ${g>=0?'pos':'neg'}" style="font-size:12px">${sgn(g)}</div></div></div>`}).join('')}</section>`
      :`<section class="card"><div class="row"><div class="row" style="gap:8px;justify-content:flex-start"><i class="dot" style="background:var(--c2)"></i><h2 class="t">주식</h2></div><b class="num">${fmt(gv('주식')*10000)}원</b></div><p class="sub" style="padding-top:6px">종목별 내역은 합산 보기에서 볼 수 있어요.</p></section>`)
@@ -540,6 +540,8 @@ function More(){
    <section style="margin-top:18px"><h2 class="t" style="margin-bottom:4px">가족 공유</h2><p class="sub" style="margin-bottom:6px">${SYNC==='on'?'연결됨 · 거래, 자산, 카드·통장은 함께 쓰는 사람에게 바로 반영돼요.':SYNC==='err'?'동기화에 문제가 있어요. 잠시 뒤 자동으로 다시 시도해요.':'이 기기에만 저장 중이에요. (공유 저장소에 연결되지 않았어요)'}</p><p class="sub">화면 모드와 홈 구성은 각자 기기에 따로 저장돼요.</p>${window.GK&&window.GK.code?`<div class="row" style="margin-top:10px"><span class="sub">초대 코드${window.GK.role==='A'?' (배우자에게 알려주세요)':''}</span><b class="num">${window.GK.code}</b></div>`:''}${window.GK?`<button class="opt" style="margin-top:10px" data-a="logout"><span><b style="display:block;font-size:15px">로그아웃</b></span><span aria-hidden="true">›</span></button>`:''}</section>
    <section style="margin-top:18px"><h2 class="t" style="margin-bottom:4px">카드·통장</h2><p class="sub" style="margin-bottom:10px">거래 내역에 표시할 카드와 통장을 등록해요. 번호는 저장하지 않아요.</p>
    <button class="opt" data-a="openpm"><span><b style="display:block;font-size:15px">카드·통장 관리</b><span class="sub">${PM.length}개 등록됨 · ${PM.slice(0,3).map(x=>x.n).join(', ')}${PM.length>3?' 외':''}</span></span><span aria-hidden="true">›</span></button></section>
+   <section style="margin-top:18px"><h2 class="t" style="margin-bottom:4px">데이터 관리</h2><p class="sub" style="margin-bottom:10px">처음 쓰기 전에 샘플 데이터를 지울 수 있어요. 가족 모두에게 적용되고 되돌릴 수 없어요.</p>
+   <button class="opt" data-a="wipe" style="border-color:var(--neg)"><span><b style="display:block;font-size:15px;color:var(--neg)">데이터 전부 지우기</b><span class="sub">거래·자산·부채·샘플 숫자 삭제 (카드·통장 목록은 유지)</span></span><span aria-hidden="true">›</span></button></section>
    <section style="margin-top:18px"><h2 class="t" style="margin-bottom:4px">의견 보내기</h2><p class="sub" style="margin-bottom:10px">불편한 점이나 바라는 기능을 메일로 보내 주세요.</p>
    <a class="btn ghost" style="display:flex;align-items:center;justify-content:center;text-decoration:none;gap:8px" href="mailto:mje1118@gmail.com?subject=%EA%B0%80%EA%B3%84%EB%B6%80%20%EC%95%B1%20%EC%9D%98%EA%B2%AC" aria-label="의견 메일 보내기">mje1118@gmail.com</a></section>
    <p class="sub" style="margin-top:14px">이 프로토타입의 금액과 시세는 모두 샘플입니다. 입력한 거래는 새로 고치면 사라져요.</p></div>`;
@@ -695,6 +697,11 @@ document.addEventListener('click',e=>{
     ITEMS.push({kind:KINDS[f.kind],name,owner:f.owner,amt:n/10000});S.assetSheet=false;toast(`${f.owner} · ${name} ${fmt(n)}원을 추가했어요.`);return;
   }
   else if(a==='pie')S.pie=v;
+  else if(a==='wipe'){
+    if(!confirm('거래, 자산, 부채, 월별 샘플 숫자를 모두 지울까요?\n가족이 함께 쓰는 데이터라 두 분 화면에서 모두 사라지고, 되돌릴 수 없어요.'))return;
+    if(!confirm('정말 전부 지울까요? (카드·통장 목록은 남겨둬요)'))return;
+    (async()=>{try{if(window.GK&&GK.wipeTx)await GK.wipeTx()}catch(e){toast('서버에서 지우지 못했어요. 인터넷 연결을 확인해 주세요.');return}
+      doWipe();S.day=1;toast('모든 데이터를 지웠어요.')})();return}
   else if(a==='logout'){if(confirm('로그아웃할까요?'))window.GK.logout();return}
   else if(a==='view')S.view=v==='달력'?'cal':'list';
   else if(a==='day')S.day=+v;
@@ -812,7 +819,14 @@ const canon=o=>o==='공동'?o:(o==='나'?(ISOWNER?'A':'B'):o==='배우자'?(ISOW
 const rel=o=>o==='A'?(ISOWNER?'나':'배우자'):o==='B'?(ISOWNER?'배우자':'나'):o;
 const legacy=o=>o==='나'?'A':o==='배우자'?'B':o;
 const cOwn=a=>a.map(x=>({...x,owner:canon(x.owner)}));
-const cfgNow=()=>JSON.stringify({v:2,ITEMS:cOwn(ITEMS),COINS:cOwn(COINS),HOLD,PROP,DEBTS:cOwn(DEBTS),PM,CB});
+let WIPED=false;
+function zeroBase(){WIPED=true;STOCKOWN.공동=STOCKOWN.나=STOCKOWN.배우자=0;[income,surplus,expense,saving].forEach(a=>a.fill(0));trendM.fill(0);trendY.fill(0)}
+function doWipe(){
+  zeroBase();TX.length=0;ITEMS.length=0;COINS.length=0;HOLD.length=0;DEBTS.length=0;
+  Object.keys(PROP).forEach(k=>delete PROP[k]);
+  Object.assign(PROP,{name:'',date:'',buy:1,now:1,mortBase:0,mortDate:'',link:{on:false,cx:'',addr:'',area:0,upd:''},trades:[]});
+}
+const cfgNow=()=>JSON.stringify({v:2,ITEMS:cOwn(ITEMS),COINS:cOwn(COINS),HOLD,PROP,DEBTS:cOwn(DEBTS),PM,CB,W:WIPED?1:0});
 const txj=t=>{const r={...t,own:canon(t.own),v:2};delete r._j;return JSON.stringify(r)};
 function syncUp(){
   TX.forEach(t=>{if(!t.id){t.id='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);t.ord=Math.max(0,...TX.map(x=>x.ord||0))+1}});
@@ -831,7 +845,7 @@ const softRender=()=>{const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA)$/.
 function applyCfg(json){
   try{const o=JSON.parse(json),rp=(a,n)=>{a.length=0;a.push(...(n||[]))};
     const toRel=a=>(a||[]).map(x=>({...x,owner:o.v===2?rel(x.owner):rel(legacy(x.owner))}));
-    rp(ITEMS,toRel(o.ITEMS));rp(COINS,toRel(o.COINS));rp(HOLD,o.HOLD);rp(DEBTS,toRel(o.DEBTS));rp(PM,o.PM);if(o.CB==='쓴 날'||o.CB==='결제일')CB=o.CB;
+    rp(ITEMS,toRel(o.ITEMS));rp(COINS,toRel(o.COINS));rp(HOLD,o.HOLD);rp(DEBTS,toRel(o.DEBTS));rp(PM,o.PM);if(o.W&&!WIPED)zeroBase();if(o.CB==='쓴 날'||o.CB==='결제일')CB=o.CB;
     Object.keys(PROP).forEach(k=>delete PROP[k]);Object.assign(PROP,o.PROP);
     LAST_CFG=o.v===2?json:'';
   }catch(e){}
