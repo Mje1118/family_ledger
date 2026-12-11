@@ -51,6 +51,10 @@ h1,h2,h3,p{margin:0}
 .t{font-size:15px;font-weight:700}
 .num{font-variant-numeric:tabular-nums}
 .pos{color:var(--accfg)}.neg{color:var(--neg)}
+.gu{color:#2F6FEB}.gd{color:#E5484D}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .gu{color:#6EA2FF}:root:not([data-theme=light]) .gd{color:#FF7B80}}
+.m-dark .gu{color:#6EA2FF}.m-dark .gd{color:#FF7B80}
+.sr{position:relative}.sr .l .sub{display:block}.sr .rt{white-space:nowrap}.sr .rt+.del{}.link{white-space:nowrap}.sr .del{position:absolute;top:6px;right:0}.sr .rt{text-align:right;padding-right:34px;min-width:96px}
 .seg{display:flex;background:var(--seg);border-radius:12px;padding:3px;gap:2px;flex:none}
 .seg button{flex:1;border:0;background:transparent;border-radius:9px;min-height:36px;font-size:13px;color:var(--fg2);font-weight:500}
 .seg button.on{background:var(--segon);color:var(--fg);font-weight:700;box-shadow:0 1px 2px var(--shadow)}
@@ -458,11 +462,13 @@ function Assets(){
   const TRASH=`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>`;
   const pxs=(x,v)=>x.us?'$'+(Math.round(v*100)/100).toLocaleString('en-US'):fmt(Math.round(v))+'원';
   const pct=(a,b)=>b?((a/b-1)*100):0;
+  const tri=v=>v>=0?'▲':'▼', gc=v=>v>=0?'gu':'gd';
+  const rtn=(g,p)=>`<span class="num ${gc(g)}">${tri(g)} ${Math.abs(p).toFixed(1)}% · ${fmt(Math.abs(g))}</span>`;
   const spct=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(1)+'%';
   const delb=(t,i,lbl)=>`<button class="icb del" data-a="del" data-t="${t}" data-v="${i}" aria-label="${lbl} 삭제">${TRASH}</button>`;
   const itRow=r=>`<div class="it sb"><div class="l"><b>${r.name}</b><span class="sub">${r.owner}</span></div><span class="num">${fmt(iAmt(r)*10000)}</span>${r.kind==='부동산'?'':delb('ITEMS',ITEMS.indexOf(r),r.name)}</div>`;
   const mini=(k)=>{const isA=ACCT.includes(k), rs=rowsOf(k);
-   const row=r=>`<div class="it" style="flex-wrap:wrap"><div class="l"><b>${r.name}</b><span class="sub">${r.owner}</span></div><span class="num" style="font-weight:700">${fmt(iAmt(r)*10000)}</span>${delb('ITEMS',ITEMS.indexOf(r),r.name)}${(r.pos&&r.pos.length)?`<div style="flex-basis:100%;padding:0 0 8px">${r.pos.map((q,qi)=>{const pv=posVal(q),pb=posBV(q),g=pv-pb;return `<div class="row sub" style="font-size:12px;min-height:34px"><span style="flex:1;min-width:0"><b style="color:var(--fg);font-weight:600">${q.nm||q.tk}</b><br>${q.qty}주 · 현재 ${pxs(q,curPx(q))}</span><span class="num" style="text-align:right">${fmt(pv)}<br><span class="${g>=0?'pos':'neg'}">${sgn(g)} · ${spct(pb?pv/pb*100-100:0)}</span></span><button class="icb del sm" data-a="delpos" data-v="${ITEMS.indexOf(r)}" data-k="${qi}" aria-label="${q.nm||q.tk} 삭제">${TRASH}</button></div>`}).join('')}</div>`:''}</div>`;
+   const row=r=>`<div class="it" style="flex-wrap:wrap"><div class="l"><b>${r.name}</b><span class="sub">${r.owner}</span></div><span class="num" style="font-weight:700">${fmt(iAmt(r)*10000)}</span>${delb('ITEMS',ITEMS.indexOf(r),r.name)}${(r.pos&&r.pos.length)?`<div style="flex-basis:100%;padding:0 0 8px">${r.pos.map((q,qi)=>{const pv=posVal(q),pb=posBV(q),g=pv-pb;return `<div class="row sub sr" style="font-size:12px;min-height:44px"><span style="flex:1;min-width:0"><b style="color:var(--fg);font-weight:600">${q.nm||q.tk}</b><br>${q.tk} · ${q.qty}주 · 평가 ${fmt(pv)}원</span><span style="text-align:right;padding-right:34px"><b class="num" style="color:var(--fg);font-size:15px">${pxs(q,curPx(q))}</b><br>${rtn(g,pb?pv/pb*100-100:0)}</span><button class="icb del sm" data-a="delpos" data-v="${ITEMS.indexOf(r)}" data-k="${qi}" aria-label="${q.nm||q.tk} 삭제">${TRASH}</button></div>`}).join('')}</div>`:''}</div>`;
    return `<section class="card" style="padding:8px 16px 4px"><div class="row"><div class="row" style="gap:8px;justify-content:flex-start"><i class="dot" style="background:var(${col(k)})"></i><h2 class="t">${k}</h2></div><b class="num">${fmt(gv(k)*10000)}원</b></div>
      ${rs.length?rs.map(row).join(''):`<p class="sub" style="padding:10px 0">아직 등록된 ${k}${isA?' 계좌':''}가 없어요.</p>`}
      <div style="padding:4px 0;display:flex;gap:16px">${isA?`<button class="link" data-a="addpos" data-k="${k}">+ 종목 추가</button><button class="link" data-a="addacct" data-k="${k}">+ 계좌 추가</button>`:`<button class="link" data-a="openasset" data-k="${k}">+ ${k} 추가</button>`}</div></section>`};
@@ -522,10 +528,10 @@ function Assets(){
     body+=`<button class="btn ${shown.length?'ghost':''}" data-a="openprop">+ 부동산 추가</button>`;
   } else if(sub==='주식'){
     body=groupTop('주식·연금',['주식','ISA','연금저축','IRP'])
-     +(ao==='합산'?`<section class="card"><div class="row" style="margin-bottom:6px"><div><div class="row" style="gap:8px;justify-content:flex-start"><i class="dot" style="background:var(--c2)"></i><h2 class="t">주식</h2></div><div class="sub">환율 ${fmt(FX)}원 · ${QT_T?'시세 '+new Date(QT_T).toTimeString().slice(0,5)+' 기준 (지연될 수 있어요)':(QT_ERR||'시세 불러오는 중…')}</div></div><div style="display:flex;gap:12px"><button class="link" data-a="qrefresh">새로고침</button><button class="link" data-a="addstock">+ 종목 추가</button></div></div>
-   <p class="num" style="font-size:20px;font-weight:700">${fmt(sv)}원</p><p class="num ${sv>=sc?'pos':'neg'}" style="font-size:13px;margin-bottom:12px">${sgn(sv-sc)} · ${(sc?(sv/sc-1)*100:0).toFixed(1)}%</p>
+     +(ao==='합산'?`<section class="card"><div class="row" style="margin-bottom:6px"><div><div class="row" style="gap:8px;justify-content:flex-start"><i class="dot" style="background:var(--c2)"></i><h2 class="t">주식</h2></div><div class="sub">환율 ${fmt(FX)}원 · ${QT_T?'시세 '+new Date(QT_T).toTimeString().slice(0,5)+' 기준':(QT_ERR||'시세 불러오는 중…')}</div></div><div style="display:flex;gap:12px"><button class="link" data-a="qrefresh">새로고침</button><button class="link" data-a="addstock">+ 종목 추가</button></div></div>
+   <p class="num" style="font-size:20px;font-weight:700">${fmt(sv)}원</p><p style="font-size:13px;margin-bottom:12px">${rtn(sv-sc,sc?(sv/sc-1)*100:0)}</p>
    <div style="display:flex;gap:16px;align-items:center;margin-bottom:6px">${donut(thItems,96)}${legend(thItems)}</div>
-   ${HOLD.map(h=>{const g=val(h)-cost(h),cp=curPx(h),pv=prevPx(h),dd=pv?pct(cp,pv):null;return `<div class="it"><div class="l"><b>${h.nm||h.tk}</b><span class="sub">${h.tk} · ${h.qty}주 · 매입 ${pxs(h,h.buy)}</span><span class="sub">현재가 ${pxs(h,cp)}${dd!=null?` · 오늘 <span class="${dd>=0?'pos':'neg'}">${spct(dd)}</span>`:''}</span></div><div style="text-align:right"><div class="num" style="font-weight:700">${fmt(val(h))}</div><div class="num ${g>=0?'pos':'neg'}" style="font-size:12px">${sgn(g)} · ${spct(pct(val(h),cost(h)))}</div></div>${delb('HOLD',HOLD.indexOf(h),h.nm||h.tk)}</div>`}).join('')}</section>`
+   ${HOLD.map(h=>{const g=val(h)-cost(h),cp=curPx(h);return `<div class="it sr"><div class="l"><b>${h.nm||h.tk}</b><span class="sub">${h.tk} · ${h.qty}주 · 매입 ${pxs(h,h.buy)}</span><span class="sub">평가 ${fmt(val(h))}원</span></div><div class="rt"><div class="num" style="font-weight:700;font-size:16px;color:var(--fg)">${pxs(h,cp)}</div><div style="font-size:12px">${rtn(g,pct(val(h),cost(h)))}</div></div>${delb('HOLD',HOLD.indexOf(h),h.nm||h.tk)}</div>`}).join('')}</section>`
      :`<section class="card"><div class="row"><div class="row" style="gap:8px;justify-content:flex-start"><i class="dot" style="background:var(--c2)"></i><h2 class="t">주식</h2></div><b class="num">${fmt(gv('주식')*10000)}원</b></div><p class="sub" style="padding-top:6px">종목별 내역은 합산 보기에서 볼 수 있어요.</p></section>`)
      +mini('ISA')+mini('연금저축')+mini('IRP');
   } else if(sub==='코인'){
@@ -624,7 +630,9 @@ async function refreshQuotes(manual,extra){
   if(syms.size<=1&&!manual)return;
   try{const r=await GK.fn('hyper-api',{kind:'quote',syms:[...syms]});const qs=r.quotes;
     if(!qs)throw new Error('OLD');
-    Object.keys(qs).forEach(k=>{QT[k]=qs[k]});if(qs['KRW=X']&&qs['KRW=X'].p>500)FX=qs['KRW=X'].p;QT_T=Date.now();QT_ERR='';
+    Object.keys(qs).forEach(k=>{QT[k]=qs[k]});
+    const fixNm=x=>{const q=QT[symOf(x)];if(q&&q.name&&(!x.nm||x.nm===x.tk||/^[0-9A-Z]{6}$/.test(x.nm))&&q.name!==symOf(x)){x.nm=q.name;return 1}return 0};
+    let ch=0;HOLD.forEach(x=>{ch+=fixNm(x)});ITEMS.forEach(i=>(i.pos||[]).forEach(x=>{ch+=fixNm(x)}));if(qs['KRW=X']&&qs['KRW=X'].p>500)FX=qs['KRW=X'].p;QT_T=Date.now();QT_ERR='';
     if(manual){const miss=[...syms].filter(x=>x!=='KRW=X'&&!qs[x]);toast(miss.length?`${miss.length}개 종목 시세를 못 가져왔어요.`:'시세를 갱신했어요.')}
   }catch(e){QT_ERR=e.message==='NOFN'?'시세 서버가 아직 준비되지 않았어요':'시세를 불러오지 못했어요 (함수를 최신 코드로 다시 배포했는지 확인해 주세요)';if(manual)toast(QT_ERR)}
   if(!manual&&!S.addStock)softRender()}
