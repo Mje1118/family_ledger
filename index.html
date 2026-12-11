@@ -51,9 +51,9 @@ h1,h2,h3,p{margin:0}
 .t{font-size:15px;font-weight:700}
 .num{font-variant-numeric:tabular-nums}
 .pos{color:var(--accfg)}.neg{color:var(--neg)}
-.gu{color:#2F6FEB}.gd{color:#E5484D}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .gu{color:#6EA2FF}:root:not([data-theme=light]) .gd{color:#FF7B80}}
-.m-dark .gu{color:#6EA2FF}.m-dark .gd{color:#FF7B80}
+.gu{color:#E5484D}.gd{color:#2F6FEB}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .gu{color:#FF7B80}:root:not([data-theme=light]) .gd{color:#6EA2FF}}
+.m-dark .gu{color:#FF7B80}.m-dark .gd{color:#6EA2FF}
 .sr{position:relative}.sr .l .sub{display:block}.sr .rt{white-space:nowrap}.sr .rt+.del{}.link{white-space:nowrap}.sr .del{position:absolute;top:4px;right:-6px;width:30px;height:30px}.it.sr:has(>.l>b+.sub)>.del{top:-5px}.sr .rt{text-align:right;padding-right:34px;min-width:96px}
 .seg{display:flex;background:var(--seg);border-radius:12px;padding:3px;gap:2px;flex:none}
 .seg button{flex:1;border:0;background:transparent;border-radius:9px;min-height:36px;font-size:13px;color:var(--fg2);font-weight:500}
@@ -463,7 +463,7 @@ function Assets(){
   const pxs=(x,v)=>x.us?'$'+(Math.round(v*100)/100).toLocaleString('en-US'):fmt(Math.round(v))+'원';
   const pct=(a,b)=>b?((a/b-1)*100):0;
   const tri=v=>v>=0?'▲':'▼', gc=v=>v>=0?'gu':'gd';
-  const rtn=(g,p)=>`<span class="num ${gc(g)}">${tri(g)} ${Math.abs(p).toFixed(1)}% · ${g<0?'-':''}${fmt(Math.abs(g))}</span>`;
+  const rtn=(g,p)=>`<span class="num ${gc(g)}">${tri(g)} ${g<0?'-':'+'}${fmt(Math.abs(g))}원(${p<0?'-':'+'}${Math.abs(p).toFixed(2)}%)</span>`;
   const spct=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(1)+'%';
   const delb=(t,i,lbl)=>`<button class="icb del" data-a="del" data-t="${t}" data-v="${i}" aria-label="${lbl} 삭제">${TRASH}</button>`;
   const itRow=r=>`<div class="it sb"><div class="l"><b>${r.name}</b><span class="sub">${r.owner}</span></div><span class="num">${fmt(iAmt(r)*10000)}</span>${r.kind==='부동산'?'':delb('ITEMS',ITEMS.indexOf(r),r.name)}</div>`;
@@ -515,8 +515,8 @@ function Assets(){
     const card=p=>{const sh=pShare(p,ao),pn=p.now*sh*1e4,pb=p.buy*sh*1e4,pm=mortNowP(p)*sh*1e4;
       const pd=(p.date||'').match(/(\d{4})\D?(\d{1,2})/),up=p.buy>0?(p.now/p.buy-1)*100:0,gain=pn-pb,mo=pd?Math.max(0,(2026-+pd[1])*12+(12-+pd[2])):0,ltv=pn?pm/pn*100:0;
       const nm=p.name+(p.dong?' '+p.dong+'동':'')+(p.ho?' '+p.ho+'호':'');
-      return `<section class="card" style="position:relative"><div class="row"><div style="min-width:0;flex:1"><div class="sub">${p.rk||'자가'}${ao==='합산'?'':' · '+ao+' 몫'}</div><button class="link" style="min-height:28px;padding:0;text-align:left;font-size:15px;font-weight:700;color:var(--fg);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block" data-a="propdet" data-v="${p.id}" aria-expanded="${!!(S.pdet&&S.pdet[p.id])}">${p.name} <span style="color:var(--sub);font-size:11px">${S.pdet&&S.pdet[p.id]?'▲':'▼'}</span></button>${S.pdet&&S.pdet[p.id]?`<div class="sub" style="padding:2px 0 4px">${[p.dong?p.dong+'동':'',p.ho?p.ho+'호':'',p.area?'전용 '+p.area+'㎡':''].filter(Boolean).join(' · ')||'동·호수 정보 없음'} · <button class="link" style="min-height:0;padding:0;font-size:12px" data-a="openprop" data-id="${p.id}">수정 ›</button></div>`:''}<div class="sub">현재 평가금액</div></div><span class="badge2" style="margin-right:32px;flex:none">${up>=0?'+':'−'}${Math.abs(up).toFixed(1)}%</span><button class="icb del" data-a="propdel" data-id="${p.id}" aria-label="${p.name} 삭제" style="position:absolute;top:10px;right:10px;width:30px;height:30px">${TRASH.replace(/width="18" height="18"/,'width="15" height="15"')}</button></div>
-    <p class="num" style="font-size:28px;font-weight:700;margin:2px 0 2px">${fmt(pn)}원</p>
+      return `<section class="card" style="position:relative"><div class="row"><div style="min-width:0;flex:1"><div class="sub">${p.rk||'자가'}${ao==='합산'?'':' · '+ao+' 몫'}</div><button class="link" style="min-height:28px;padding:0;text-align:left;font-size:15px;font-weight:700;color:var(--fg);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block" data-a="propdet" data-v="${p.id}" aria-expanded="${!!(S.pdet&&S.pdet[p.id])}">${p.name} <span style="color:var(--sub);font-size:11px">${S.pdet&&S.pdet[p.id]?'▲':'▼'}</span></button>${S.pdet&&S.pdet[p.id]?`<div class="sub" style="padding:2px 0 4px">${[p.dong?p.dong+'동':'',p.ho?p.ho+'호':'',p.area?'전용 '+p.area+'㎡':''].filter(Boolean).join(' · ')||'동·호수 정보 없음'} · <button class="link" style="min-height:0;padding:0;font-size:12px" data-a="openprop" data-id="${p.id}">수정 ›</button></div>`:''}<div class="sub">현재 평가금액</div></div><button class="icb del" data-a="propdel" data-id="${p.id}" aria-label="${p.name} 삭제" style="position:absolute;top:10px;right:10px;width:30px;height:30px">${TRASH.replace(/width="18" height="18"/,'width="15" height="15"')}</button></div>
+    <p class="num" style="font-size:28px;font-weight:700;margin:2px 0 2px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">${fmt(pn)}원<span class="badge2">${up>=0?'+':'−'}${Math.abs(up).toFixed(1)}%</span></p>
     <p class="sub" style="margin-bottom:8px">${p.link&&p.link.on?`국토교통부 실거래가 · ${p.trades&&p.trades[0]?p.trades[0][0].slice(5)+' · '+p.trades[0][1]+' · ':''}${p.link.upd?p.link.upd+' 갱신':''}`:''}</p>
     <div style="display:flex;gap:8px;margin-bottom:6px"><button class="btn sm ghost" style="flex:1" data-a="plink" data-id="${p.id}">${p.link&&p.link.on?'실거래가 새로고침':'실거래가 연동'}</button>${p.link&&p.link.on?`<button class="btn sm ghost" style="flex:1" data-a="punlink" data-id="${p.id}">연동 끄기</button>`:''}</div>
     ${[['구매 시기',p.date?`${p.date} · 보유 ${Math.floor(mo/12)}년 ${mo%12}개월`:'입력 안 함',''],['매입금액',fmt(pb)+'원',''],['주담대 잔액','−'+fmt(pm)+'원','neg','가계부 연동 · 눌러서 기준 잔액 수정 ›'],['평가 차익 (평가금액 − 매입금액)',sgn(gain)+'원','pos']].map(([a,b,c,d])=>`<${d?`button data-a="openmort" data-k="p:${p.id}" style="width:100%;background:transparent;border-left:0;border-right:0;border-top:0;font:inherit;color:inherit;padding-left:0;padding-right:0"`:'div'} class="it" style="min-height:46px"><div style="text-align:left"><span class="sub" style="font-size:13px">${a}</span>${d?`<div class="sub" style="font-size:11px">${d}</div>`:''}</div><span class="num ${c}" style="font-weight:700;text-align:right">${b}</span></${d?'button':'div'}>`).join('')}
@@ -622,6 +622,12 @@ function Picker(){
      ${P.adding==='sub'?addRow('sub','새 소분류 이름'):`<button class="padd" data-a="addsub">+ 소분류 추가</button>`}
      <button class="link" style="align-self:flex-start" data-a="pmainonly">‘${P.main}’만 선택</button></div></div></div>`;
 }
+function shortNm(n){if(!n)return n;let s=String(n);
+  s=s.replace(/\[[^\]]*\]/g,' ').replace(/\s*(증권)?\s*(상장)?\s*(지수)?\s*(투자)?\s*신탁.*$/,' ').replace(/\s*ETF$/i,' ');
+  s=s.replace(/\s*total\s*return\s*$/i,' ');
+  s=s.replace(/^(삼성자산운용|삼성|미래에셋자산운용|미래에셋|한국투자|한투|케이비|KB|신한|한화|키움|NH-?Amundi|NH아문디|메리츠|하나)\s*(?=(KODEX|KOSEF|TIGER|ACE|SOL|RISE|HANARO|ARIRANG|PLUS|KIWOOM|1Q|TIME|WON|KoAct|HK|TRUSTON|BNK|마이티|파워|히어로|에셋플러스))/i,'');
+  s=s.replace(/,?\s*(Series\s*\d+|Inc\.?|Corp\.?|Corporation|Ltd\.?|Co\.?)\s*$/i,'').replace(/\s+/g,' ').trim();
+  return s||String(n)}
 function sfCap(){const f=S.stockForm,g=id=>{const e=document.getElementById(id);return e?e.value:null};
   [['sq','q'],['tk','tk'],['snm','nm'],['px','px'],['qty','qty']].forEach(([id,k])=>{const v=g(id);if(v!==null)f[k]=v})}
 async function refreshQuotes(manual,extra){
@@ -631,7 +637,7 @@ async function refreshQuotes(manual,extra){
   try{const r=await GK.fn('hyper-api',{kind:'quote',syms:[...syms]});const qs=r.quotes;
     if(!qs)throw new Error('OLD');
     Object.keys(qs).forEach(k=>{QT[k]=qs[k]});
-    const fixNm=x=>{const q=QT[symOf(x)];if(q&&q.name&&(!x.nm||x.nm===x.tk||/^[0-9A-Z]{6}$/.test(x.nm))&&q.name!==symOf(x)){x.nm=q.name;return 1}return 0};
+    const fixNm=x=>{const q=QT[symOf(x)];let n=x.nm;if(q&&q.name&&(!n||n===x.tk||/^[0-9A-Z]{6}$/.test(n))&&q.name!==symOf(x))n=q.name;n=shortNm(n);if(n&&n!==x.nm){x.nm=n;return 1}return 0};
     let ch=0;HOLD.forEach(x=>{ch+=fixNm(x)});ITEMS.forEach(i=>(i.pos||[]).forEach(x=>{ch+=fixNm(x)}));if(qs['KRW=X']&&qs['KRW=X'].p>500)FX=qs['KRW=X'].p;QT_T=Date.now();QT_ERR='';
     if(manual){const miss=[...syms].filter(x=>x!=='KRW=X'&&!qs[x]);toast(miss.length?`${miss.length}개 종목 시세를 못 가져왔어요.`:'시세를 갱신했어요.')}
   }catch(e){QT_ERR=e.message==='NOFN'?'시세 서버가 아직 준비되지 않았어요':'시세를 불러오지 못했어요 (함수를 최신 코드로 다시 배포했는지 확인해 주세요)';if(manual)toast(QT_ERR)}
@@ -647,7 +653,7 @@ function StockSheet(){const s=S.stockForm,sel=s.sel;
   ${sel?`<div class="card" style="padding:12px 14px"><div class="row"><b>${sel.name}</b><button class="link" data-a="sreset">다시 검색</button></div><div class="sub">${sel.tk} · ${sel.ex||''}${sel.type==='ETF'?' · ETF':''}</div><div class="num" style="margin-top:4px">${cur!=null?'현재가 '+(sel.us?'$'+cur:fmt(cur)+'원'):'현재가 불러오는 중…'}</div></div>`
    :s.manual?`<div class="field"><label for="tk">티커 (미국은 QQQ, 국내는 6자리 숫자)</label><input id="tk" class="inp" placeholder="예: QQQ, 005930" value="${s.tk||''}"></div><div class="field"><label for="snm">종목 이름</label><input id="snm" class="inp" placeholder="예: 인베스코 QQQ" value="${s.nm||''}"></div><button class="link" data-a="smanual">검색으로 찾기</button>`
    :`<div class="field"><label for="sq">종목 검색 (이름 · 티커 · ETF)</label><div style="display:flex;gap:8px"><input id="sq" class="inp" style="flex:1" placeholder="예: 삼성전자, 애플, QQQ, KODEX 200" value="${s.q||''}"><button class="btn sm" style="width:72px" data-a="ssearch">${s.loading?'…':'검색'}</button></div></div>
-   ${s.res==null?'':s.res.length?s.res.map((r,k)=>`<button class="it" style="text-align:left;width:100%;background:transparent;border-left:0;border-right:0;border-top:0;font:inherit;color:inherit" data-a="spick" data-v="${k}"><div class="l"><b>${r.name}</b><span class="sub">${r.sym.replace(/\.(KS|KQ)$/,'')} · ${r.ex||''}${r.type==='ETF'?' · ETF':''}</span></div><span class="sub">›</span></button>`).join(''):`<p class="sub">${s.err||'검색 결과가 없어요. 이름을 바꿔 보거나 아래 직접 입력을 써 주세요.'}</p>`}
+   ${s.res==null?'':s.res.length?s.res.map((r,k)=>`<button class="it" style="text-align:left;width:100%;background:transparent;border-left:0;border-right:0;border-top:0;font:inherit;color:inherit" data-a="spick" data-v="${k}"><div class="l"><b>${shortNm(r.name)}</b><span class="sub">${r.sym.replace(/\.(KS|KQ)$/,'')} · ${r.ex||''}${r.type==='ETF'?' · ETF':''}</span></div><span class="sub">›</span></button>`).join(''):`<p class="sub">${s.err||'검색 결과가 없어요. 이름을 바꿔 보거나 아래 직접 입력을 써 주세요.'}</p>`}
    <button class="link" data-a="smanual">직접 입력하기</button>`}
   ${(sel||s.manual)?`<div class="field"><label for="px">매입 단가 (${(sel?sel.us:!/^\d{6}$/.test((s.tk||'').trim()))?'달러':'원'})</label><input id="px" class="inp num" inputmode="decimal" placeholder="0" value="${s.px||''}"></div>
   <div class="field"><label for="qty">수량</label><input id="qty" class="inp num" inputmode="decimal" placeholder="0" value="${s.qty||''}"></div>
@@ -866,7 +872,7 @@ document.addEventListener('click',e=>{
     f.loading=true;f.err='';render();
     (async()=>{try{const r=await GK.fn('hyper-api',{kind:'search',q});f.res=r.results||[]}catch(e){f.res=[];f.err=e.message==='NOFN'?'검색 서버가 아직 준비되지 않았어요. 아래 직접 입력을 써 주세요.':'검색에 실패했어요. 함수를 최신 코드로 배포했는지 확인하거나 직접 입력을 써 주세요.'}f.loading=false;render()})();return}
   else if(a==='spick'){sfCap();const r=(S.stockForm.res||[])[+v];if(!r)return;
-    S.stockForm.sel={sym:r.sym,name:r.name,ex:r.ex,type:r.type,tk:r.sym.replace(/\.(KS|KQ)$/,''),us:!/\.(KS|KQ)$/.test(r.sym)};
+    S.stockForm.sel={sym:r.sym,name:shortNm(r.name),ex:r.ex,type:r.type,tk:r.sym.replace(/\.(KS|KQ)$/,''),us:!/\.(KS|KQ)$/.test(r.sym)};
     (async()=>{try{await refreshQuotes(false,[r.sym])}catch(e){}render()})()}
   else if(a==='wipe'){
     if(!confirm('거래, 자산, 부채, 월별 샘플 숫자를 모두 지울까요?\n가족이 함께 쓰는 데이터라 두 분 화면에서 모두 사라지고, 되돌릴 수 없어요.'))return;
