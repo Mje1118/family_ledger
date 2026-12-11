@@ -110,13 +110,13 @@ const db={
       async set(o){const r=await raw(`/rest/v1/families?id=eq.${FAM}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({cfg:o.json})});if(!r.ok)throw new Error(await errMsg(r))}
     };
     const id=path.replace(/^tx\//,'');
-    return{async set(o){const r=await raw('/rest/v1/tx?on_conflict=family_id,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({family_id:FAM,id,ord:o.ord||0,data:o})});if(!r.ok)throw new Error(await errMsg(r));setTimeout(tick,400)}}
+    return{async delete(){const r=await raw(`/rest/v1/tx?family_id=eq.${FAM}&id=eq.${encodeURIComponent(id)}`,{method:'DELETE',headers:{Prefer:'return=minimal'}});if(!r.ok)throw new Error(await errMsg(r));setTimeout(tick,300)},async set(o){const r=await raw('/rest/v1/tx?on_conflict=family_id,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({family_id:FAM,id,ord:o.ord||0,data:o})});if(!r.ok)throw new Error(await errMsg(r));setTimeout(tick,400)}}
   },
   collection(name){return{onSnapshot(cb,err){subs.push({kind:'tx',cb,err,last:null});start()}}}
 };
 const user={async isOwner(){return ROLE==='A'}};
 window.claude={use:async n=>{await gate;return n==='db'?db:n==='user'?user:null}};
-window.GK={logout,async wipeTx(){const r=await raw(`/rest/v1/tx?family_id=eq.${FAM}`,{method:'DELETE',headers:{Prefer:'return=minimal'}});if(!r.ok)throw new Error(await errMsg(r));setTimeout(tick,300)},get code(){return CODE},get role(){return ROLE}};
+window.GK={logout,async fn(name,body){const r=await raw('/functions/v1/'+name,{method:'POST',body:JSON.stringify(body)});let j=null;try{j=await r.json()}catch(e){}if(r.status===404)throw new Error('NOFN');if(!r.ok)throw new Error((j&&(j.error||j.message))||('오류 '+r.status));return j},async wipeTx(){const r=await raw(`/rest/v1/tx?family_id=eq.${FAM}`,{method:'DELETE',headers:{Prefer:'return=minimal'}});if(!r.ok)throw new Error(await errMsg(r));setTimeout(tick,300)},get code(){return CODE},get role(){return ROLE}};
 
 document.addEventListener('DOMContentLoaded',()=>{
   if(!U||!K){show('<h1>설정이 필요해요</h1><p>config.js에 Supabase 주소와 공개 키를 넣어 주세요.</p>');return}
