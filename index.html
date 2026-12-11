@@ -241,6 +241,7 @@ const KINDS=Object.fromEntries(CATS.map(c=>[c.k,c.k]));
 const KPH={부동산:'예: 우리집',연금저축:'예: 연금저축 2',ISA:'예: ISA 2',IRP:'예: IRP 2',금:'예: 골드바 24K',현금:'예: 입출금 통장',예금:'예: 정기예금',적금:'예: 자유적금',코인:'예: BTC'};
 const PROPS=[{id:'p1',name:'우리집',addr:'서울 ○○구 △△동 123',dong:'',ho:'',area:84,date:'2021.03',buy:42000,now:54000,mortBase:35230,mortDate:'2026.12.01',sub:'주담대 원금',isub:'주담대 이자',lawd:'',bname:'',link:{on:false,apt:'',area:0,upd:''},trades:[]}];
 const ACCT=['ISA','연금저축','IRP'];
+const KL=k=>k==='IRP'?'퇴직연금':k;
 let DEBTS=[{name:'회사대출',owner:'나',base:5800,sub:'회사대출 원금'}]; /* 주담대를 뺀 부채 (만원) */
 const paidBy=c=>TX.filter(t=>t.cat===c&&!t.pre).reduce((a,t)=>a+Math.abs(t.amt),0)/10000;
 const dNow=d=>d.base-paidBy('대출상환 › '+d.sub);
@@ -287,7 +288,7 @@ function donut(items,size=120){
   return `<svg viewBox="0 0 120 120" width="${size}" height="${size}" role="img" aria-label="원형 그래프">${arcs}</svg>`;
 }
 function legend(items){const tot=items.reduce((a,b)=>a+b.v,0)||1;
-  return `<div class="legend">${items.map(it=>`<div><i style="background:var(${it.c})"></i><span>${it.k}</span><span class="num">${(it.v/tot*100).toFixed(0)}%</span></div>`).join('')}</div>`}
+  return `<div class="legend">${items.map(it=>`<div><i style="background:var(${it.c})"></i><span>${KL(it.k)}</span><span class="num">${(it.v/tot*100).toFixed(0)}%</span></div>`).join('')}</div>`}
 
 /* 화면 */
 function assetSum(ao){
@@ -396,7 +397,7 @@ function pieCard(){
   const its=arr.map(([n,v],i)=>({k:n,v,c:cols[i%6]}));
   const tot=its.reduce((a,b)=>a+b.v,0);
   return `<section class="card"><div class="row" style="margin-bottom:8px"><h2 class="t">${k==='지출'?'어디에 많이 썼나':'수입은 어디서'}</h2>${seg(['지출','수입'],k,'pie')}</div>`+
-   (its.length?`<div style="display:flex;gap:16px;align-items:center">${donut(its,104)}<div class="legend">${its.map(it=>`<div><i style="background:var(${it.c})"></i><span>${it.k}</span><span class="num">${fmt(it.v)} · ${(it.v/tot*100).toFixed(0)}%</span></div>`).join('')}</div></div><p class="sub" style="margin-top:8px">입력된 거래 기준이에요${k==='지출'&&CB==='결제일'?' (카드 지출은 결제일에 반영)':''}.</p>`
+   (its.length?`<div style="display:flex;gap:16px;align-items:center">${donut(its,104)}<div class="legend">${its.map(it=>`<div><i style="background:var(${it.c})"></i><span>${KL(it.k)}</span><span class="num">${fmt(it.v)} · ${(it.v/tot*100).toFixed(0)}%</span></div>`).join('')}</div></div><p class="sub" style="margin-top:8px">입력된 거래 기준이에요${k==='지출'&&CB==='결제일'?' (카드 지출은 결제일에 반영)':''}.</p>`
    :`<p class="empty" style="padding:12px 0">이 달에 입력된 ${k} 거래가 없어요.</p>`)+`</section>`;
 }
 function Ledger(){
@@ -469,8 +470,8 @@ function Assets(){
   const itRow=r=>`<div class="it sb"><div class="l"><b>${r.name}</b><span class="sub">${r.owner}</span></div><span class="num">${fmt(iAmt(r)*10000)}</span>${r.kind==='부동산'?'':delb('ITEMS',ITEMS.indexOf(r),r.name)}</div>`;
   const mini=(k)=>{const isA=ACCT.includes(k), rs=rowsOf(k);
    const row=r=>`<div class="it${isA?' sr':''}" style="flex-wrap:wrap"><div class="l"><b>${r.name}</b><span class="sub">${isA?(ao==='합산'?r.owner+' · ':'')+fmt(iAmt(r)*10000)+'원':r.owner}</span></div>${isA?'':`<span class="num" style="font-weight:700">${fmt(iAmt(r)*10000)}</span>`}${delb('ITEMS',ITEMS.indexOf(r),r.name)}${(r.pos&&r.pos.length)?`<div style="flex-basis:100%;padding:0 0 8px">${r.pos.map((q,qi)=>{const pv=posVal(q),pb=posBV(q),g=pv-pb;return `<div class="row sub sr" style="font-size:12px;min-height:44px"><span style="flex:1;min-width:0"><b style="color:var(--fg);font-weight:600">${q.nm||q.tk}</b><br>${q.tk} · ${q.qty}주 · ${pxs(q,curPx(q))}</span><span style="text-align:right;padding-right:34px"><b class="num" style="color:var(--fg);font-size:15px">${fmt(pv)}원</b><br>${rtn(g,pb?pv/pb*100-100:0)}</span><button class="icb del sm" data-a="delpos" data-v="${ITEMS.indexOf(r)}" data-k="${qi}" aria-label="${q.nm||q.tk} 삭제">${TRASH}</button></div>`}).join('')}</div>`:''}</div>`;
-   return `<section class="card" style="padding:8px 16px 4px"><div class="row"><div class="row" style="gap:8px;justify-content:flex-start"><i class="dot" style="background:var(${col(k)})"></i><h2 class="t">${k}</h2></div>${isA?'':`<b class="num">${fmt(gv(k)*10000)}원</b>`}</div>
-     ${rs.length?rs.map(row).join(''):`<p class="sub" style="padding:10px 0">아직 등록된 ${k}${isA?' 계좌':''}가 없어요.</p>`}
+   return `<section class="card" style="padding:8px 16px 4px"><div class="row"><div class="row" style="gap:8px;justify-content:flex-start"><i class="dot" style="background:var(${col(k)})"></i><h2 class="t">${KL(k)}</h2></div>${isA?'':`<b class="num">${fmt(gv(k)*10000)}원</b>`}</div>
+     ${rs.length?rs.map(row).join(''):`<p class="sub" style="padding:10px 0">아직 등록된 ${KL(k)}${isA?' 계좌':''}가 없어요.</p>`}
      <div style="padding:4px 0;display:flex;gap:16px">${isA?`<button class="link" data-a="addpos" data-k="${k}">+ 종목 추가</button><button class="link" data-a="addacct" data-k="${k}">+ 계좌 추가</button>`:`<button class="link" data-a="openasset" data-k="${k}">+ ${k} 추가</button>`}</div></section>`};
   const groupTop=(title,ks)=>{const its=ks.map(k=>({k,c:col(k),v:gv(k)})).filter(x=>x.v>0);return `<section class="card"><div class="sub">${title} 합계</div><p class="num" style="font-size:26px;font-weight:700;margin-bottom:10px">${fmt(sumK(ks)*10000)}원</p>
     <div style="display:flex;gap:16px;align-items:center">${donut(its,104)}${legend(its)}</div></section>`};
@@ -505,7 +506,7 @@ function Assets(){
      else if(g.k==='코인') rows=coinsOf().map(c=>`<div class="it sb"><div class="l"><b>${c.tk} · ${c.nm}</b><span class="sub">${c.owner}</span></div><span class="num">${fmt(c.qty*c.px)}</span>${delb('COINS',COINS.indexOf(c),c.tk)}</div>`).join('');
      else rows=rowsOf(g.k).map(itRow).join('');
      if(g.k==='부동산') rows+=`<div class="it sb"><span>주담대</span><span class="num neg">−${fmt(mort)}</span></div><div class="it sb"><b>대출 뺀 금액</b><b class="num pos">${fmt(now-mort)}</b></div><div style="padding:2px 0 6px"><button class="link" data-a="gosub" data-v="부동산">부동산 자세히 보기</button></div>`;
-     return `<button class="cat" data-a="${isG?'gosub':'togcat'}" data-v="${isG?'금':g.k}" ${isG?'':`aria-expanded="${op}"`}><i style="background:var(${g.c})"></i><span class="cn">${g.k}</span><span class="num ca">${fmt(v*10000)}</span><span class="sub num cp">${(v*10000/total*100).toFixed(1)}%</span><svg class="chv${op?' up':''}" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="${isG?'M9 6l6 6-6 6':'M6 9l6 6 6-6'}"/></svg></button>${op?`<div class="sublist">${rows}</div>`:''}`}).join('')}</section>
+     return `<button class="cat" data-a="${isG?'gosub':'togcat'}" data-v="${isG?'금':g.k}" ${isG?'':`aria-expanded="${op}"`}><i style="background:var(${g.c})"></i><span class="cn">${KL(g.k)}</span><span class="num ca">${fmt(v*10000)}</span><span class="sub num cp">${(v*10000/total*100).toFixed(1)}%</span><svg class="chv${op?' up':''}" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="${isG?'M9 6l6 6-6 6':'M6 9l6 6 6-6'}"/></svg></button>${op?`<div class="sublist">${rows}</div>`:''}`}).join('')}</section>
   <section class="card" style="padding:8px 16px 4px"><div class="row"><h2 class="t">부채</h2><button class="link" data-a="opendebt">+ 부채 추가</button></div>
    <div class="row" style="padding:2px 0 10px;border-bottom:1px solid var(--line2)"><span class="sub">부채 합계</span><b class="num neg">−${fmt(debt)}원</b></div>
    ${shown.map(p=>`<button class="it sb" style="width:100%;background:transparent;border-left:0;border-right:0;border-top:0;font:inherit;color:inherit;text-align:left;padding-left:0;padding-right:0" data-a="openmort" data-k="p:${p.id}"><div class="l"><b>주담대 · ${p.name}</b><span class="sub">${ao==='합산'?'':ao+' 몫 · '}가계부 연동</span></div><span class="num neg">−${fmt(mortNowP(p)*pShare(p,ao)*10000)}</span></button>`).join('')}
@@ -649,7 +650,7 @@ function StockSheet(){const s=S.stockForm,sel=s.sel;
   const cur=sel?(QT[sel.sym]?QT[sel.sym].p:null):null;
   return `<div class="sheet-bg" data-a="closestock"><div class="sheet" role="dialog" aria-label="종목 추가" data-stop="1">
   <div class="row"><h2 class="t" style="font-size:18px">종목 추가</h2><button class="icb" data-a="closestock" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  ${s.kind?(()=>{const ac=ITEMS.map((x,i)=>[x,i]).filter(([x])=>x.kind===s.kind);return `<div class="field"><label>넣을 계좌 · ${s.kind}</label>${ac.length?`<div class="chips">${ac.map(([x,i])=>`<button class="chip ${s.acct===i?'on':''}" data-a="pickacct" data-v="${i}">${x.name} · ${x.owner}</button>`).join('')}</div>`:`<p class="sub">${s.kind} 계좌가 아직 없어요. 먼저 계좌를 추가해 주세요.</p>`}</div>`})():''}
+  ${s.kind?(()=>{const ac=ITEMS.map((x,i)=>[x,i]).filter(([x])=>x.kind===s.kind);return `<div class="field"><label>넣을 계좌 · ${KL(s.kind)}</label>${ac.length?`<div class="chips">${ac.map(([x,i])=>`<button class="chip ${s.acct===i?'on':''}" data-a="pickacct" data-v="${i}">${x.name} · ${x.owner}</button>`).join('')}</div>`:`<p class="sub">${KL(s.kind)} 계좌가 아직 없어요. 먼저 계좌를 추가해 주세요.</p>`}</div>`})():''}
   ${sel?`<div class="card" style="padding:12px 14px"><div class="row"><b>${sel.name}</b><button class="link" data-a="sreset">다시 검색</button></div><div class="sub">${sel.tk} · ${sel.ex||''}${sel.type==='ETF'?' · ETF':''}</div><div class="num" style="margin-top:4px">${cur!=null?'현재가 '+(sel.us?'$'+cur:fmt(cur)+'원'):'현재가 불러오는 중…'}</div></div>`
    :s.manual?`<div class="field"><label for="tk">티커 (미국은 QQQ, 국내는 6자리 숫자)</label><input id="tk" class="inp" placeholder="예: QQQ, 005930" value="${s.tk||''}"></div><div class="field"><label for="snm">종목 이름</label><input id="snm" class="inp" placeholder="예: 인베스코 QQQ" value="${s.nm||''}"></div><button class="link" data-a="smanual">검색으로 찾기</button>`
    :`<div class="field"><label for="sq">종목 검색 (이름 · 티커 · ETF)</label><div style="display:flex;gap:8px"><input id="sq" class="inp" style="flex:1" placeholder="예: 삼성전자, 애플, QQQ, KODEX 200" value="${s.q||''}"><button class="btn sm" style="width:72px" data-a="ssearch">${s.loading?'…':'검색'}</button></div></div>
@@ -661,12 +662,13 @@ function StockSheet(){const s=S.stockForm,sel=s.sel;
   <p class="sub">현재가와 수익률은 시세 서버에서 자동으로 가져와요. 저장하면 바로 반영돼요.</p>
   <button class="btn" data-a="savestock">저장</button>`:''}</div></div>`}
 function AcctSheet(){const f=S.acf;
-  return `<div class="sheet-bg" data-a="closeacct"><div class="sheet" role="dialog" aria-label="${f.kind} 계좌 추가" data-stop="1">
-  <div class="row"><h2 class="t" style="font-size:18px">${f.kind} 계좌 추가</h2><button class="icb" data-a="closeacct" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  return `<div class="sheet-bg" data-a="closeacct"><div class="sheet" role="dialog" aria-label="${KL(f.kind)} 계좌 추가" data-stop="1">
+  <div class="row"><h2 class="t" style="font-size:18px">${KL(f.kind)} 계좌 추가</h2><button class="icb" data-a="closeacct" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  ${f.kind==='IRP'?`<div class="field"><label>퇴직연금 종류</label>${seg(['IRP','DC'],f.type||'IRP','actype')}</div>`:''}
   <div class="field"><label for="acname">계좌 이름</label><input id="acname" class="inp" value="${f.name}"></div>
   <div class="field"><label>소유자</label>${seg(['나','배우자'],f.owner,'acown')}</div>
   <div class="field"><label for="acamt">현재 평가금액 (원, 비워도 돼요)</label><input id="acamt" class="inp amt num" inputmode="numeric" placeholder="0" value="${f.amt}"></div>
-  <p class="sub">계좌가 늘면 ${f.kind} 2, ${f.kind} 3처럼 이름만 늘려 가요. 계좌번호는 저장하지 않아요. 계좌를 만든 뒤 ‘종목 추가’로 종목을 넣을 수 있어요.</p>
+  <p class="sub">계좌가 늘면 ${f.kind==='IRP'?(f.type||'IRP'):f.kind} 2, 3처럼 이름만 늘려 가요. 계좌번호는 저장하지 않아요. 계좌를 만든 뒤 ‘종목 추가’로 종목을 넣을 수 있어요.</p>
   <button class="btn" data-a="saveacct">계좌 추가</button></div></div>`}
 function CoinSheet(){const f=S.cf;
   return `<div class="sheet-bg" data-a="closecoin"><div class="sheet" role="dialog" aria-label="코인 추가" data-stop="1">
@@ -928,11 +930,12 @@ document.addEventListener('click',e=>{
   else if(a==='addstock'){S.addStock=true;S.stockForm={q:'',res:null,sel:null,manual:false,tk:'',nm:'',px:'',qty:'',owner:['나','배우자'].includes(S.owner)?S.owner:'나'}}
   else if(a==='addpos'){const ix=ITEMS.findIndex(x=>x.kind===b.dataset.k&&(S.owner==='합산'||x.owner===S.owner));S.addStock=true;S.sheetSeen=false;S.stockForm={q:'',res:null,sel:null,manual:false,tk:'',nm:'',px:'',qty:'',kind:b.dataset.k,acct:ix<0?null:ix}}
   else if(a==='pickacct'){sfCap();S.stockForm.acct=+v}
-  else if(a==='addacct'){const k=b.dataset.k,n=ITEMS.filter(x=>x.kind===k).length;S.acctSheet=true;S.sheetSeen=false;S.acf={kind:k,owner:['나','배우자'].includes(S.owner)?S.owner:'나',name:`${k} ${n+1}`,amt:''}}
+  else if(a==='addacct'){const k=b.dataset.k,n=ITEMS.filter(x=>x.kind===k).length;S.acctSheet=true;S.sheetSeen=false;S.acf={kind:k,type:k==='IRP'?'IRP':'',owner:['나','배우자'].includes(S.owner)?S.owner:'나',name:`${k==='IRP'?'IRP':k} ${n+1}`,amt:''}}
   else if(a==='closeacct')S.acctSheet=false;
+  else if(a==='actype'){const nm=$('#acname').value;S.acf.amt=$('#acamt').value;S.acf.owner=S.acf.owner;const old=S.acf.type||'IRP';S.acf.name=(nm.startsWith(old+' ')?v+nm.slice(old.length):nm);S.acf.type=v}
   else if(a==='acown'){S.acf.name=$('#acname').value;S.acf.amt=$('#acamt').value;S.acf.owner=v}
   else if(a==='saveacct'){const f=S.acf,name=($('#acname').value||'').trim()||f.name,n=parseInt(($('#acamt').value||'').replace(/[^0-9]/g,''),10)||0;
-    ITEMS.push({kind:f.kind,name,owner:f.owner,amt:n/10000,pos:[]});S.acctSheet=false;toast(`${f.owner} · ${name} 계좌를 추가했어요.`);return}
+    ITEMS.push({kind:f.kind,name,owner:f.owner,amt:n/10000,pos:[],...(f.kind==='IRP'?{at:f.type||'IRP'}:{})});S.acctSheet=false;toast(`${f.owner} · ${name} 계좌를 추가했어요.`);return}
   else if(a==='addcoin'||a==='togcoin'){S.assetSheet=false;S.coinSheet=true;S.sheetSeen=false;S.cf={tk:'',qty:'',px:'',owner:['나','배우자'].includes(S.owner)?S.owner:'나'}}
   else if(a==='closecoin')S.coinSheet=false;
   else if(a==='openpm'){S.pmSheet=true;S.sheetSeen=false}
