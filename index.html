@@ -768,11 +768,11 @@ let TRBUSY=false;
 async function plinkRun(id){
   const p=propById(id);if(!p||TRBUSY)return;TRBUSY=true;toast('실거래가를 불러오는 중이에요…');
   try{const res=await molitCall(p);
-    if(!res.trades||!res.trades.length){toast('최근 12개월 이 단지의 거래를 찾지 못했어요. 단지 이름이 다르면 수정에서 이름을 맞춰 보세요.');return}
+    if(!res.trades||!res.trades.length){toast(res.total===0?'이 지역(시군구)의 최근 12개월 거래 자료가 비어 있어요. 주소를 다시 검색해 보세요.':'이 지역에서 거래된 아파트가 없어요. 주소를 다시 검색해 보세요.');return}
     if(p.link&&p.link.on&&p.link.apt){if(applyTrades(p,res,p.link.apt,p.link.area)){toast('실거래가로 평가금액을 갱신했어요.');return}}
-    const areas=[...new Set(res.trades.map(t=>areaKey(t.a)))].sort((a,b)=>a-b);
+    const a0=res.apts[0],areas=[...new Set(res.trades.filter(t=>t.n===a0).map(t=>areaKey(t.a)))].sort((a,b)=>a-b);
     const near=p.area?areas.slice().sort((a,b)=>Math.abs(a-p.area)-Math.abs(b-p.area))[0]:areas[0];
-    S.tr={id,res,apt:res.apts[0],area:near,areas};S.trSheet=true;S.sheetSeen=false;toast('');
+    S.tr={id,res,apt:res.apts[0],area:near,areas};S.trSheet=true;S.sheetSeen=false;toast(res.fuzzy?'이름이 정확히 일치하는 단지가 없어서 같은 동네 단지를 보여드려요. 알맞은 단지를 골라 주세요.':'');
   }catch(e){toast(molitErr(e))}finally{TRBUSY=false;render()}}
 function TradeSheet(){const t=S.tr,p=propById(t.id);if(!p)return '';
   const tr=tradesOf(t.res,t.apt,t.area);
