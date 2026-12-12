@@ -438,6 +438,7 @@ const KRW=v=>{const a=Math.abs(v);if(a>=1e8)return (a/1e8).toFixed(2).replace(/\
 const SKRW=v=>(v<0?'−':'')+KRW(v);
 const dlt=(a,b,badUp,unit)=>{const d=a-b;if(!d||(unit==='%'&&Math.abs(d)<.05))return '<span class="sub">–</span>';const up=d>0,good=badUp?!up:up;
   return `<span class="${good?'pos':'neg'}" style="font-weight:700;white-space:nowrap">${up?'▲':'▼'} ${unit==='%'?Math.abs(d).toFixed(1)+'%p':KRW(Math.abs(d))}</span>`};
+const dltTxt=(a,b,badUp)=>{const d=a-b;return d?(d>0?'▲':'▼')+KRW(Math.abs(d)):'–'};
 function mtot(y,m,o){const sv=S.year;S.year=y;try{return totals(m,o)}finally{S.year=sv}}
 function ytot(y,o){const r={i:0,e:0,s:0};for(let m=1;m<=12;m++){const t=mtot(y,m,o);r.i+=t.i;r.e+=t.e;r.s+=t.s}r.sur=r.i-r.e;r.rate=r.i?r.s/r.i*100:0;return r}
 function catSum(y,m,o,type){const r={};TX.forEach(t=>{if(t.type!==type||ty(t)!==y)return;if(m&&Math.floor(md(t.d)/100)!==m)return;if(o!=='합산'&&t.own!==o)return;const c=(t.cat||'').split(' › ')[0];r[c]=(r[c]||0)+Math.abs(t.amt)});return r}
@@ -509,8 +510,15 @@ function Stats(){
         chart=`<svg viewBox="0 0 326 190" width="100%" role="img" aria-label="월별 저축률 막대그래프">${rate.map((v,i)=>{const h=Math.max(0,v)/mx*hh,x=5+i*27;return `<rect x="${x}" y="${140-h}" width="17" height="${h}" rx="2" fill="var(--c1)"/><text x="${x+8.5}" y="${136-h}" font-size="10" text-anchor="middle" fill="var(--fg)">${v.toFixed(0)}</text><text x="${x+8.5}" y="162" font-size="11" text-anchor="middle" fill="var(--sub)">${i+1}</text>`}).join('')}</svg>`}
       const ca=catSum(y,0,o,'지출'),cb=catSum(y-1,0,o,'지출'),names=Object.keys(ca).sort((a,b)=>ca[b]-ca[a]).slice(0,6),cmx=Math.max(1,...names.map(n=>ca[n]));
       const sc=sur.filter(v=>v>=0).length;
-      body=`<section class="card" style="padding:12px 16px">${nav}<h2 class="t" style="margin:8px 0 0">연간 요약</h2>${th(y-1+'년',y+'년','증감')}
-       ${tr('수입',KRW(B.i),KRW(A.i),dlt(A.i,B.i,false))}${tr('지출',KRW(B.e),KRW(A.e),dlt(A.e,B.e,true))}${tr('손익',SKRW(B.sur),SKRW(A.sur),dlt(A.sur,B.sur,false),1)}${tr('저축·투자',KRW(B.s),KRW(A.s),dlt(A.s,B.s,false))}${tr('저축률',B.rate.toFixed(1)+'%',A.rate.toFixed(1)+'%',dlt(A.rate,B.rate,false,'%'))}</section>
+      body=`<section class="card" style="padding:12px 16px">${nav}<h2 class="t" style="margin:8px 0 0">연간 요약</h2>${(()=>{
+         const cats=[['수입',A.i,B.i,false],['지출',A.e,B.e,true],['손익',A.sur,B.sur,false],['저축·투자',A.s,B.s,false]];
+         const mxv=Math.max(1,...cats.flatMap(c=>[Math.abs(c[1]),Math.abs(c[2])])),W=326,H=170,b0=125,hh=88,bw=20,gx=80;
+         const bar=(v,x,col)=>{const hgt=Math.abs(v)/mxv*hh,yy=v>=0?b0-hgt:b0;return `<rect x="${x}" y="${yy}" width="${bw}" height="${Math.max(hgt,v?1.5:0)}" rx="2" fill="${v<0?'var(--neg)':col}"/><text x="${x+bw/2}" y="${v>=0?yy-3:yy+hgt+10}" font-size="9" text-anchor="middle" fill="var(--fg)">${v<0?'−':''}${KRW(v).replace('만','')}</text>`};
+         return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="연간 수입 지출 손익 저축 막대그래프, ${y-1}년과 ${y}년 비교"><line x1="0" x2="${W}" y1="${b0}" y2="${b0}" stroke="var(--sub)"/>
+          ${cats.map(([n,a,b],i)=>{const cx=10+i*gx+gx/2-6;return bar(b,cx-bw-1,'var(--sub)')+bar(a,cx+1,'var(--c1)')+`<text x="${cx+bw/2}" y="143" font-size="11" text-anchor="middle" fill="var(--fg)">${n}</text><text x="${cx+bw/2}" y="158" font-size="10" text-anchor="middle" fill="var(--sub)">${dltTxt(a,b,cats[i][3])}</text>`}).join('')}</svg>
+          <div style="display:flex;gap:14px;font-size:11px;color:var(--sub)"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--sub);margin-right:4px"></i>${y-1}년</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c1);margin-right:4px"></i>${y}년</span><span style="margin-left:auto">단위: 만원</span></div>
+          <p style="font-size:13px;margin-top:8px">저축률 <b class="num">${B.rate.toFixed(1)}%</b> → <b class="num">${A.rate.toFixed(1)}%</b> ${dlt(A.rate,B.rate,false,'%')}</p>`})()}
+       </section>
        <section class="card" style="padding:12px 16px"><h2 class="t" style="margin:0 0 4px">월별 수입 · 지출 · ${y}</h2>${lineChart([{n:'수입',c:'--c1',p:ms.map(t=>t.i||null)},{n:'지출',c:'--c5',p:ms.map(t=>t.e||null)},{n:(y-1)+'년 지출',c:'--sub',dash:1,p:Array.from({length:12},(_,i)=>mtot(y-1,i+1,o).e||null)}],Array.from({length:12},(_,i)=>i+1+'월'),wonK)||'<p class="sub">기록이 없어요.</p>'}</section>
        <section class="card" style="padding:12px 16px"><div class="row" style="margin-bottom:6px"><h2 class="t">월별 ${S.stat} · ${y}</h2><span class="sub">${S.stat==='손익'?'단위: 만원':'단위: %'}</span></div>${seg(['손익','저축률'],S.stat,'stat')}${chart}
         <p class="sub" style="margin-top:4px">흑자 <b class="pos">${sc}개월</b> · 적자 <b class="neg">${12-sc}개월</b> · 월평균 손익 ${SKRW(A.sur/12)}</p></section>
