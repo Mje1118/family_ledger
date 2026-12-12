@@ -692,7 +692,8 @@ function payField(f){
   const isE=f.type==='지출',lab=isE?'결제 수단':f.type==='수입'?'입금 통장':'출금 통장';
   const chip=x=>`<button class="chip ${f.pay===x.n?'on':''}" data-a="fpay" data-v="${x.n}">${x.n}</button>`;
   let body;
-  if(isE){body=PMT.map(t=>{const l=PM.filter(x=>x.t===t);return l.length?`<div style="margin-bottom:6px"><div class="sub" style="font-size:11px;margin-bottom:4px">${t}</div><div class="chips">${l.map(chip).join('')}</div></div>`:''}).join('')+`<div class="chips"><button class="chip" data-a="openpm">+ 추가</button></div>`}
+  if(isE){const pt=(PM.find(x=>x.n===f.pay)||{}).t||f.ptype||PMT[0],l=PM.filter(x=>x.t===pt);
+    body=seg(PMT,pt,'fpt')+`<div class="chips" style="margin-top:8px">${l.map(chip).join('')}<button class="chip" data-a="openpm">+ 추가</button></div>${l.length?'':`<p class="sub" style="margin-top:6px">등록된 ${pt}가 없어요. + 추가로 만들어 주세요.</p>`}`}
   else body=`<div class="chips">${pmOf(PAYTYPES[f.type]).map(chip).join('')}<button class="chip" data-a="openpm">+ 추가</button></div>`;
   let ins='';
   if(isE&&isCard(f.pay)){const on=+f.inst>=1;
@@ -1127,6 +1128,7 @@ document.addEventListener('click',e=>{
     }
   }
   else if(a==='fown')S.form.owner=v;
+  else if(a==='fpt'){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;S.form.ptype=v;const f0=PM.find(x=>x.t===v);S.form.pay=f0?f0.n:'';if(v!=='신용카드'){S.form.inst=0;S.form.instK=1}S.sheetSeen=true}
   else if(a==='finst'){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;S.form.inst=v==='할부'?(S.form.inst||3):0;S.form.instK=1;S.sheetSeen=true}
   else if(a==='fim'){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;S.form.inst=+v;S.sheetSeen=true}
   else if(a==='fpay'){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;S.form.pay=v;if(!isCard(v)){S.form.inst=0;S.form.instK=1}S.sheetSeen=true}
