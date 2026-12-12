@@ -362,7 +362,7 @@ function txRows(list){
   const groups=[];list.forEach(t=>{const k=ty(t)+'|'+t.d,g=groups[groups.length-1];if(g&&g.k===k)g.l.push(t);else groups.push({k,y:ty(t),d:t.d,l:[t]})});
   return groups.map(g=>{const [mm,dd]=g.d.split('.').map(Number),w=new Date(g.y,mm-1,dd).getDay(),c=w===0?'gu':w===6?'gd':'';
     const ex=g.l.reduce((a,t)=>a+expAmt(t),0);
-    return `<div class="row" style="padding:12px 0 4px;min-height:0"><b class="num ${c}" style="font-size:14px">${multi?g.y+'.':''}${g.d} <span style="font-weight:600">(${WK[w]})</span></b>${ex>0?`<span class="sub num" style="font-size:12px">지출 ${fmt(ex)}원</span>`:''}</div>`+g.l.map(row).join('')}).join('');
+    return `<div class="row" style="padding:12px 0 4px;min-height:0"><span class="num ${c||'sub'}" style="font-size:12px;font-weight:500">${multi?g.y+'.':''}${g.d} (${WK[w]})</span>${ex>0?`<span class="sub num" style="font-size:12px">지출 ${fmt(ex)}원</span>`:''}</div>`+g.l.map(row).join('')}).join('');
 }
 function calView(){
   const m=S.month,first=new Date(S.year,m-1,1).getDay(),n=new Date(S.year,m,0).getDate();
