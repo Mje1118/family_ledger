@@ -617,7 +617,7 @@ function AssetSheet(){const f=S.af,ks=Object.keys(KINDS),isD=f.mode==='부채';
   ${f.kind==='부동산'?`<p class="sub">부동산은 주소 검색으로 단지를 찾고 동·호수, 매입금액, 평가금액, 주담대 잔액을 입력해요.</p><button class="btn" data-a="toprop">부동산 추가로 이동</button>`:f.kind==='코인'?`<p class="sub">코인은 티커, 수량, 평균 매입가로 입력해요.</p><button class="btn" data-a="togcoin">코인 추가로 이동</button>`:f.kind==='주식'?`<p class="sub">주식은 종목마다 티커, 매입 단가, 수량으로 입력해요.</p><button class="btn" data-a="togstock">종목 추가로 이동</button>`:`
   ${f.kind==='금'?`<div class="field"><label>순도</label><div class="chips">${[24,18,14].map(k=>`<button class="chip ${(f.karat||24)===k?'on':''}" data-a="akarat" data-v="${k}">${k}K</button>`).join('')}</div></div>
   <div class="field"><label for="adon">무게 (돈)</label><input id="adon" class="inp num" style="text-align:left" inputmode="decimal" placeholder="예: 3.75" value="${f.don||''}"><p id="gprev" class="sub" style="margin-top:6px">${gPrev(f)}</p></div>
-  <div class="field"><label for="agbuy">매입 총액 (원, 선택)</label><input id="agbuy" class="inp num" style="text-align:left" inputmode="numeric" placeholder="수익률을 보려면 입력해요" value="${f.gbuy||''}"></div>`:`<div class="field"><label for="aamt">현재 평가금액 (원)</label><input id="aamt" class="inp amt num" inputmode="numeric" placeholder="0" value="${f.amt}"></div>`}
+  <div class="field"><label for="agbuy">매입 총액 (원)</label><input id="agbuy" class="inp num" style="text-align:left" inputmode="numeric" placeholder="비우면 오늘 시세가 매입가" value="${f.gbuy||''}"></div>`:`<div class="field"><label for="aamt">현재 평가금액 (원)</label><input id="aamt" class="inp amt num" inputmode="numeric" placeholder="0" value="${f.amt}"></div>`}
   <div class="field"><label for="aname">이름</label><input id="aname" class="inp" placeholder="${KPH[f.kind]}" value="${f.name}"></div>
   <div class="field"><label>소유자</label>${seg(['나','배우자'],f.owner,'aown')}</div>
   <p class="sub">매달 말에 금액만 바꿔 주면 자산 추이에 반영돼요.</p>
@@ -860,7 +860,7 @@ document.addEventListener('click',e=>{
     if(f.kind==='금'){const d=parseFloat($('#adon').value),gb=parseInt(($('#agbuy').value||'').replace(/[^0-9]/g,''),10)||0,k=f.karat||24;
       if(!(d>0)){toast('무게(돈)를 입력해 주세요.');return}
       const nm=($('#aname').value||'').trim()||'금';
-      ITEMS.push({kind:'금',name:nm,owner:f.owner,don:d,karat:k,gbuy:gb,amt:Math.round(d*gpDon(k)/10000)});S.assetSheet=false;toast(`${f.owner} · ${nm} ${d}돈을 추가했어요.`);return}
+      ITEMS.push({kind:'금',name:nm,owner:f.owner,don:d,karat:k,gbuy:gb||Math.round(d*gpDon(k)),amt:Math.round(d*gpDon(k)/10000)});S.assetSheet=false;toast(`${f.owner} · ${nm} ${d}돈을 추가했어요.`);return}
     const n=parseInt(($('#aamt').value||'').replace(/[^0-9]/g,''),10);
     if(!n){S.af.name=$('#aname').value;toast('금액을 입력해 주세요.');return}
     const name=($('#aname').value||'').trim()||f.kind;
