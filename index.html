@@ -88,6 +88,9 @@ h1,h2,h3,p{margin:0}
 .field label{font-size:12px;color:var(--sub)}
 .inp{width:100%;min-height:48px;border:1px solid var(--line);background:var(--in);border-radius:12px;padding:0 14px;color:var(--fg)}
 .amt{font-size:28px;font-weight:700;text-align:right}
+textarea.inp{font:inherit;font-size:15px;padding:12px 14px;line-height:1.45;resize:vertical}
+.inp::placeholder{color:var(--sub);opacity:.75}
+label.btn{display:flex;align-items:center;justify-content:center;cursor:pointer}
 .btn{min-height:48px;border:0;border-radius:12px;background:#0F766E;color:#fff;font-weight:700;font-size:15px;width:100%}
 .btn.ghost{background:transparent;color:var(--fg2);border:1px solid var(--line)}
 .toast{position:absolute;left:16px;right:16px;bottom:84px;background:var(--fg);color:var(--app);border-radius:12px;padding:12px 14px;z-index:9;font-size:13px}
@@ -885,6 +888,7 @@ document.addEventListener('click',e=>{
   else if(a==='impkind'){S.imp.kind=v;impBuild()}
   else if(a==='impown'){S.imp.owner=v}
   else if(a==='impmap'){S.imp.showmap=!S.imp.showmap}
+  else if(a==='imppw'){const pw=(($('#imppw')||{}).value||'');if(!pw){toast('비밀번호를 입력해 주세요.');return}impLoadPdf(S.imp.pdfBuf,S.imp.pdfName,pw);return}
   else if(a==='imppaste'){const t=($('#imptxt')||{}).value||'';if(!t.trim()){toast('붙여넣을 내용이 없어요.');return}S.imp.err='';impStart(impCSV(t),'');if(S.imp.err)toast(S.imp.err)}
   else if(a==='impall'){S.imp.items.forEach(x=>{x.on=v==='on'});render();return}
   else if(a==='impgo'){const I=S.imp,sel=(I.items||[]).filter(x=>x.on);
@@ -1103,7 +1107,10 @@ function impDetect(rows){
   let best=-1,bs=0;
   for(let i=0;i<Math.min(rows.length,40);i++){const r=rows[i].map(x=>String(x||'').trim());let sc=0;['date','memo','out','in','amt'].forEach(k=>{if(r.some(c=>c&&!IMPBAD.test(c)&&IMPT[k].test(c)))sc++});if(sc>bs){bs=sc;best=i}}
   const map={date:-1,memo:-1,amt:-1,out:-1,in:-1,type:-1,memo2:-1};let hdr=-1;
-  if(bs>=2){hdr=best;const h=rows[hdr].map(x=>String(x||'').trim());const used=new Set();
+  if(bs>=2){hdr=best;
+    {const cnt={};rows.slice(hdr+1,hdr+12).forEach(r=>{if(r.some(x=>pDate(x)))cnt[r.length]=(cnt[r.length]||0)+1});const mode=+Object.keys(cnt).sort((x,y)=>cnt[y]-cnt[x])[0]||0;
+      if(mode>rows[hdr].length){const sp=rows[hdr].flatMap(c=>String(c).trim().split(/\s+/)).filter(Boolean);if(sp.length===mode)rows[hdr]=sp}}
+    const h=rows[hdr].map(x=>String(x||'').trim());const used=new Set();
     const pick=(k,re)=>{const j=h.findIndex((c,ix)=>!used.has(ix)&&c&&!IMPBAD.test(c)&&(re||IMPT[k]).test(c));if(j>=0){used.add(j);map[k]=j}return j};
     if(pick('date',/이용일|승인일|거래일|사용일/)<0){const j=h.findIndex((c,ix)=>c&&IMPT.date.test(c)&&!/결제|청구|예정/.test(c));if(j>=0){used.add(j);map.date=j}else pick('date')}
     pick('out');pick('in');pick('type');if(pick('memo',/가맹점|이용처|이용하신|사용처|상호|거래처|거래내용|내용|받는분|보낸분/)<0)pick('memo');
@@ -1196,12 +1203,39 @@ function impBuild(){const I=S.imp;if(!I||!I.rows)return;const R=I.rows,M=I.map;
     items.push({k:items.length,y:dt.y,d:mm,m:dt.m,memo:memo||'(내용 없음)',amt,type,cat,sub,to,on,note})});
   I.items=items;I.sk=sk}
 function impOpts(sel){const g=[];Object.keys(CAT).forEach(t=>{const o=[];Object.keys(CAT[t]).forEach(c=>(CAT[t][c].length?CAT[t][c]:['']).forEach(s=>{const v=t+'|'+c+'|'+s;o.push(`<option value="${impEsc(v)}"${v===sel?' selected':''}>${impEsc(s?c+' › '+s:c)}</option>`)}));g.push(`<optgroup label="${t}">${o.join('')}</optgroup>`)});return g.join('')}
+let PDF_P=null;
+function impPdfLib(){if(window.pdfjsLib)return Promise.resolve();if(PDF_P)return PDF_P;
+  PDF_P=new Promise((ok,no)=>{const s=document.createElement('script');s.src=window.GK_PDF_URL||'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=()=>{try{pdfjsLib.GlobalWorkerOptions.workerSrc=window.GK_PDFW_URL||'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';ok()}catch(e){no(new Error('PDFLIB'))}};s.onerror=()=>{PDF_P=null;no(new Error('PDFLIB'))};document.head.appendChild(s)});return PDF_P}
+function impSplit(cells){const AM=/^-?\d{1,3}(,\d{3})+(\.\d+)?원?$|^-?\d{4,}원?$/,DT=/^\d{4}[-./]\d{1,2}[-./]\d{1,2}$|^\d{8}$/,TM=/^\d{1,2}:\d{2}(:\d{2})?$/;
+  const kind=w=>AM.test(w)?'a':DT.test(w)?'d':TM.test(w)?'t':'x';const out=[];
+  cells.forEach(c=>{const ws=c.split(/\s+/).filter(Boolean);let cur=[],ck=null;
+    ws.forEach(w=>{const k=kind(w);if(ck!==null&&(k!==ck||k!=='x')){out.push(cur.join(' '));cur=[]}cur.push(w);ck=k});
+    if(cur.length)out.push(cur.join(' '))});
+  return out}
+async function impPdfRows(buf,pw){await impPdfLib();let doc;
+  try{doc=await pdfjsLib.getDocument({data:new Uint8Array(buf.slice(0)),password:pw||undefined}).promise}catch(e){if(e&&e.name==='PasswordException')throw new Error(e.code===2?'PWBAD':'PW');throw e}
+  const rows=[];
+  for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p);const tc=await pg.getTextContent();
+    const its=tc.items.filter(i=>i.str&&i.str.trim()!=='').map(i=>({s:i.str,x:i.transform[4],y:i.transform[5],w:i.width,h:Math.abs(i.transform[3])||10}));
+    const lines=[];its.forEach(it=>{const L=lines.find(l=>Math.abs(l.y-it.y)<=Math.max(2,it.h*0.4));if(L)L.items.push(it);else lines.push({y:it.y,items:[it]})});
+    lines.sort((a,b)=>b.y-a.y).forEach(L=>{L.items.sort((a,b)=>a.x-b.x);const cells=[];let pe=null;
+      L.items.forEach(it=>{const gap=pe==null?999:it.x-pe;if(pe==null||gap>Math.max(6,it.h*0.6))cells.push(it.s.trim());else cells[cells.length-1]+=(gap>1?' ':'')+it.s.trim();pe=it.x+it.w});rows.push(impSplit(cells))})}
+  return rows}
+async function impLoadPdf(buf,name,pw){const I=S.imp;if(!I)return;I.loading=true;I.err='';render();
+  try{const rows=await impPdfRows(buf,pw);
+    if(rows.reduce((a,r)=>a+r.join('').length,0)<30)throw new Error('SCAN');
+    I.needPw=false;impStart(rows,name)}
+  catch(e){I.loading=false;
+    if(e.message==='PW'||e.message==='PWBAD'){I.needPw=true;I.pdfBuf=buf;I.pdfName=name;I.err=e.message==='PWBAD'?'비밀번호가 맞지 않아요. 다시 입력해 주세요.':''}
+    else I.err=e.message==='PDFLIB'?'PDF를 읽는 도구를 불러오지 못했어요. 인터넷 연결을 확인하거나 엑셀·CSV로 올려 주세요.':e.message==='SCAN'?'글자가 없는 PDF예요(스캔·사진). 엑셀이나 CSV로 내려받아 올려 주세요.':'PDF를 읽지 못했어요. 다른 형식으로 내려받아 올려 주세요.'}
+  render()}
 async function impLoadFile(f){const I=S.imp;if(!I)return;I.loading=true;I.err='';render();
   try{const buf=await f.arrayBuffer();const u=new Uint8Array(buf.slice(0,4));let rows;
+    if(u[0]===0x25&&u[1]===0x50&&u[2]===0x44&&u[3]===0x46){I.loading=false;return impLoadPdf(buf,f.name||'','')}
     if((u[0]===0x50&&u[1]===0x4B)||(u[0]===0xD0&&u[1]===0xCF)){await impXlsx();rows=impSheets(XLSX.read(buf,{type:'array',cellDates:true,dateNF:'yyyy-mm-dd'}))}
-    else{const t=impDecode(buf);if(/^\s*<(\?xml|html|!doctype|table)/i.test(t)){await impXlsx();rows=impSheets(XLSX.read(t,{type:'string',cellDates:true,dateNF:'yyyy-mm-dd'}))}else if(/^%PDF/.test(t)){throw new Error('PDF')}else rows=impCSV(t)}
+    else{const t=impDecode(buf);if(/^\s*<(\?xml|html|!doctype|table)/i.test(t)){await impXlsx();rows=impSheets(XLSX.read(t,{type:'string',cellDates:true,dateNF:'yyyy-mm-dd'}))}else rows=impCSV(t)}
     impStart(rows,f.name||'')
-  }catch(e){I.loading=false;I.err=e.message==='XLSX'?'엑셀을 읽는 도구를 불러오지 못했어요. 인터넷 연결을 확인하거나, 엑셀에서 ‘CSV로 저장’한 파일을 올려 주세요.':e.message==='PDF'?'PDF는 읽을 수 없어요. 엑셀이나 CSV로 내려받아 올려 주세요.':'파일을 읽지 못했어요. 엑셀·CSV 파일인지 확인해 주세요.'}
+  }catch(e){I.loading=false;I.err=e.message==='XLSX'?'엑셀을 읽는 도구를 불러오지 못했어요. 인터넷 연결을 확인하거나, 엑셀에서 ‘CSV로 저장’한 파일을 올려 주세요.':'파일을 읽지 못했어요. 엑셀·CSV 파일인지 확인해 주세요.'}
   render()}
 function impStart(rows,name){const I=S.imp;
   rows=rows.filter(r=>r.some(x=>String(x).trim()));
@@ -1215,10 +1249,11 @@ function ImpSheet(){const I=S.imp;
   const head=`<div class="row"><h2 class="t" style="font-size:18px">내역 가져오기</h2><button class="icb" data-a="closeimp" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
   let body='';
   if(I.step!==1){
-    body=`<p class="sub">카드사·은행 앱에서 내려받은 내역 파일(엑셀, CSV)을 올려 주세요. 회사마다 다른 형식도 열 이름을 보고 자동으로 맞춰요.</p>
-    <label class="btn" style="display:block;text-align:center;cursor:pointer">${I.loading?'읽는 중…':'파일 선택'}<input id="impf" type="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.htm,.html" style="display:none"></label>
+    body=`<p class="sub">카드사·은행 앱에서 내려받은 내역 파일(엑셀, CSV, PDF)을 올려 주세요. 회사마다 다른 형식도 열 이름을 보고 자동으로 맞춰요.</p>
+    <label class="btn">${I.loading?'읽는 중…':'파일 선택'}<input id="impf" type="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.htm,.html,.pdf" style="display:none"></label>
+    ${I.needPw?`<div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px"><b style="font-size:14px">비밀번호가 걸린 PDF예요</b><input id="imppw" type="password" class="inp" placeholder="PDF 비밀번호" autocomplete="off"><button class="btn sm" data-a="imppw">열기</button><p class="sub">비밀번호는 저장하지 않고, 이 기기에서 파일을 여는 데만 써요.</p></div>`:''}
     ${I.err?`<p class="sub" style="color:var(--neg)">${impEsc(I.err)}</p>`:''}
-    <div class="field"><label for="imptxt">또는 표를 복사해서 붙여넣기</label><textarea id="imptxt" class="inp" rows="4" style="height:auto" placeholder="엑셀이나 웹 화면의 내역 표를 복사해서 붙여넣어요"></textarea></div>
+    <div class="field"><label for="imptxt">또는 표를 복사해서 붙여넣기</label><textarea id="imptxt" class="inp" rows="4" style="height:auto" placeholder="복사한 내역 표를 여기에 붙여넣어요"></textarea></div>
     <button class="btn" style="background:var(--card);color:var(--fg);border:1px solid var(--line)" data-a="imppaste">붙여넣은 내용 불러오기</button>
     <p class="sub">파일은 서버로 올라가지 않고 이 기기에서만 읽어요. 저장되는 건 고른 내역의 날짜·내용·금액뿐이고, 카드·계좌번호 열은 쓰지 않아요.</p>`}
   else{
