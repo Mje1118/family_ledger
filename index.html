@@ -297,7 +297,7 @@ function donut(items,size=120){
   return `<svg viewBox="0 0 120 120" width="${size}" height="${size}" role="img" aria-label="원형 그래프">${arcs}</svg>`;
 }
 function legend(items){const tot=items.reduce((a,b)=>a+b.v,0)||1;
-  return `<div class="legend">${items.map(it=>`<div><i style="background:var(${it.c})"></i><span>${KL(it.k)}</span><span class="num">${(it.v/tot*100).toFixed(0)}%</span></div>`).join('')}</div>`}
+  return `<div class="legend">${items.map(it=>`<div><i style="background:var(${it.c})"></i><span>${KL(it.k)}</span><span class="num">${(it.v/tot*100).toFixed(1)}%</span></div>`).join('')}</div>`}
 
 /* 화면 */
 function assetSum(ao){
@@ -411,7 +411,7 @@ function pieCard(){
   const its=arr.map(([n,v],i)=>({k:n,v,c:cols[i%6]}));
   const tot=its.reduce((a,b)=>a+b.v,0);
   return `<section class="card"><div class="row" style="margin-bottom:8px"><h2 class="t">${k==='지출'?'어디에 많이 썼나':'수입은 어디서'}</h2>${seg(['지출','수입'],k,'pie')}</div>`+
-   (its.length?`<div style="display:flex;gap:16px;align-items:center">${donut(its,104)}<div class="legend">${its.map(it=>`<div><i style="background:var(${it.c})"></i><span>${KL(it.k)}</span><span class="num">${fmt(it.v)} · ${(it.v/tot*100).toFixed(0)}%</span></div>`).join('')}</div></div><p class="sub" style="margin-top:8px">입력된 거래 기준이에요${k==='지출'&&CB==='결제일'?' (카드 지출은 결제일에 반영)':''}.</p>`
+   (its.length?`<div style="display:flex;gap:16px;align-items:center">${donut(its,104)}<div class="legend">${its.map(it=>`<div><i style="background:var(${it.c})"></i><span>${KL(it.k)}</span><span class="num">${fmt(it.v)} · ${(it.v/tot*100).toFixed(1)}%</span></div>`).join('')}</div></div><p class="sub" style="margin-top:8px">입력된 거래 기준이에요${k==='지출'&&CB==='결제일'?' (카드 지출은 결제일에 반영)':''}.</p>`
    :`<p class="empty" style="padding:12px 0">이 달에 입력된 ${k} 거래가 없어요.</p>`)+`</section>`;
 }
 function Ledger(){
