@@ -560,7 +560,7 @@ function Assets(){
    ${bc?`<p style="font-size:13px;margin-top:2px">${rtn(bv-bc,pct(bv,bc))}</p>`:''}
    <p class="sub" style="margin-top:6px;font-size:12px">금 1돈 24K ${fmt(GP)}원${GP_T?' · 시세 '+new Date(GP_T).toTimeString().slice(0,5)+' 기준':' · 예시 시세'} · 국제 금값 환산이라 시중 매입·매도가와 다를 수 있어요</p></section>
    <section class="card" style="padding:12px 16px 4px">
-   ${rows.length?rows.map(r=>{const v=gVal(r)*10000,g=r.don&&r.gbuy>0?v-r.gbuy:null;return `<div class="it sr"><div class="l"><b>${r.name}</b><span class="sub">${r.don?r.don+'돈 · '+(r.karat||24)+'K':''}${ao==='합산'?(r.don?' · ':'')+r.owner:''}</span></div><div class="rt"><div class="num" style="font-weight:700;font-size:16px;color:var(--fg)">${fmt(v)}원</div>${g!=null?`<div style="font-size:12px">${rtn(g,pct(v,r.gbuy))}</div>`:''}</div>${delb('ITEMS',ITEMS.indexOf(r),r.name)}</div>`}).join(''):`<p class="empty" style="padding:16px 8px">등록된 금이 없어요.</p>`}</section>
+   ${rows.length?rows.map(r=>{const v=gVal(r)*10000,g=r.don&&r.gbuy>0?v-r.gbuy:null;return `<div class="it sr"><div class="l"><b>${r.name}</b><span class="sub">${r.don?r.don+'돈 · '+(r.karat||24)+'K':''}${ao==='합산'?(r.don?' · ':'')+r.owner:''}</span></div><div class="rt"><div class="num" style="font-weight:700;font-size:16px;color:var(--fg)">${fmt(v)}원</div>${g!=null?`<div style="font-size:12px">${rtn(g,pct(v,r.gbuy))}</div>`:''}${r.don?`<button class="link" style="min-height:0;padding:0;font-size:12px" data-a="gbuy" data-v="${ITEMS.indexOf(r)}">${r.gbuy>0?'매입 '+fmt(r.gbuy)+'원 ›':'수익률 보려면 매입 총액 입력 ›'}</button>`:''}</div>${delb('ITEMS',ITEMS.indexOf(r),r.name)}</div>`}).join(''):`<p class="empty" style="padding:16px 8px">등록된 금이 없어요.</p>`}</section>
    <button class="btn ghost" data-a="openasset" data-k="금">+ 금 추가</button>
    `;
   }
@@ -881,6 +881,7 @@ document.addEventListener('click',e=>{
   }
   else if(a==='pie')S.pie=v;
   else if(a==='plink'){plinkRun(b.dataset.id);return}
+  else if(a==='gbuy'){const r=ITEMS[+v];if(r){const x=prompt('매입 총액(원)을 입력해 주세요',r.gbuy>0?r.gbuy:'');if(x!==null){const n=parseInt(String(x).replace(/[^0-9]/g,''),10)||0;if(n>0){r.gbuy=n;toast('매입 총액을 저장했어요.')}}}}
   else if(a==='punlink'){const p=propById(b.dataset.id);if(p){p.link={on:false,apt:'',area:0,upd:''};toast('연동을 껐어요. 평가금액은 그대로 남아요.')}return}
   else if(a==='trclose'){S.trSheet=false}
   else if(a==='trapt'){S.tr.apt=v;const ar=[...new Set(S.tr.res.trades.filter(t=>t.n===v).map(t=>areaKey(t.a)))].sort((x,y)=>x-y);S.tr.areas=ar;if(!ar.includes(S.tr.area))S.tr.area=ar[0]}
