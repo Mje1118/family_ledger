@@ -356,8 +356,13 @@ function HomeSheet(){const d={'가계부':'이번 달 수입·지출·손익과 
   <button class="btn ghost" data-a="homereset">기본으로 되돌리기</button><button class="btn" data-a="closehome">완료</button></div></div>`}
 function txRows(list){
   if(!list.length)return `<p class="empty">거래가 없어요.<br>아래 + 버튼으로 첫 거래를 입력해보세요.</p>`;
-  return list.map(t=>`<div class="it" data-a="txopen" data-v="${t.id}" role="button" tabindex="0" style="cursor:pointer"><div class="l"><b>${t.cat}${t.memo?' · '+t.memo:''}</b><span class="sub">${t.d} · ${t.own} · ${t.type}${t.type==='이체'&&t.pay?' · '+t.pay+' → '+(t.to||'?'):t.pay?' · '+t.pay:''}${CB==='결제일'&&isSwipe(t)?' · 결제일에 지출 반영':isBill(t)&&CB==='결제일'?' · 지출로 반영':''}</span></div>
-   <span class="num ${t.amt>0?'pos':''}" style="font-weight:700">${sgn(t.amt)}</span></div>`).join('');
+  const WK=['일','월','화','수','목','금','토'],yrs=new Set(list.map(ty)),multi=yrs.size>1||!yrs.has(S.year);
+  const row=t=>`<div class="it" data-a="txopen" data-v="${t.id}" role="button" tabindex="0" style="cursor:pointer"><div class="l"><b>${t.cat}${t.memo?' · '+t.memo:''}</b><span class="sub">${t.own} · ${t.type}${t.type==='이체'&&t.pay?' · '+t.pay+' → '+(t.to||'?'):t.pay?' · '+t.pay:''}${CB==='결제일'&&isSwipe(t)?' · 결제일에 지출 반영':isBill(t)&&CB==='결제일'?' · 지출로 반영':''}</span></div>
+   <span class="num ${t.amt>0?'pos':''}" style="font-weight:700">${sgn(t.amt)}</span></div>`;
+  const groups=[];list.forEach(t=>{const k=ty(t)+'|'+t.d,g=groups[groups.length-1];if(g&&g.k===k)g.l.push(t);else groups.push({k,y:ty(t),d:t.d,l:[t]})});
+  return groups.map(g=>{const [mm,dd]=g.d.split('.').map(Number),w=new Date(g.y,mm-1,dd).getDay(),c=w===0?'gu':w===6?'gd':'';
+    const ex=g.l.reduce((a,t)=>a+expAmt(t),0);
+    return `<div class="row" style="padding:12px 0 4px;min-height:0"><b class="num ${c}" style="font-size:14px">${multi?g.y+'.':''}${g.d} <span style="font-weight:600">(${WK[w]})</span></b>${ex>0?`<span class="sub num" style="font-size:12px">지출 ${fmt(ex)}원</span>`:''}</div>`+g.l.map(row).join('')}).join('');
 }
 function calView(){
   const m=S.month,first=new Date(S.year,m-1,1).getDay(),n=new Date(S.year,m,0).getDate();
