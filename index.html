@@ -428,33 +428,98 @@ function Ledger(){
    ${pieCard()}
    ${S.view==='cal'?calView():filtBar+`<section class="card" style="padding:12px 16px 4px">${list.length?txRows(list):(f.period==='이번 달'&&S.month!==12&&fc===0)?`<p class="empty">샘플 거래는 12월에만 있어요.<br>이 달의 합계는 위 숫자로 확인할 수 있습니다.</p>`:`<p class="empty">조건에 맞는 거래가 없어요.<br>필터를 바꾸거나 초기화해 보세요.</p>`}</section>`}</div>`;
 }
+/* ---------- 통계 (가계부 / 자산 × 월 비교 / 연간) ---------- */
+const KRW=v=>{const a=Math.abs(v);if(a>=1e8)return (a/1e8).toFixed(2).replace(/\.?0+$/,'')+'억';return fmt(a/10000)+'만'};
+const SKRW=v=>(v<0?'−':'')+KRW(v);
+const dlt=(a,b,badUp,unit)=>{const d=a-b;if(!d||(unit==='%'&&Math.abs(d)<.05))return '<span class="sub">–</span>';const up=d>0,good=badUp?!up:up;
+  return `<span class="${good?'pos':'neg'}" style="font-weight:700;white-space:nowrap">${up?'▲':'▼'} ${unit==='%'?Math.abs(d).toFixed(1)+'%p':KRW(Math.abs(d))}</span>`};
+function mtot(y,m,o){const sv=S.year;S.year=y;try{return totals(m,o)}finally{S.year=sv}}
+function ytot(y,o){const r={i:0,e:0,s:0};for(let m=1;m<=12;m++){const t=mtot(y,m,o);r.i+=t.i;r.e+=t.e;r.s+=t.s}r.sur=r.i-r.e;r.rate=r.i?r.s/r.i*100:0;return r}
+function catSum(y,m,o,type){const r={};TX.forEach(t=>{if(t.type!==type||ty(t)!==y)return;if(m&&Math.floor(md(t.d)/100)!==m)return;if(o!=='합산'&&t.own!==o)return;const c=(t.cat||'').split(' › ')[0];r[c]=(r[c]||0)+Math.abs(t.amt)});return r}
+const prevYM=(y,m)=>m===1?[y-1,12]:[y,m-1];
+/* 자산 스냅샷: 앱이 열릴 때 하루 한 번 기록 (월말 값이 그 달의 값) */
+const SN={};
+function assetSnapOf(o){const A=ASSET();const c={};let t=0;A.forEach(a=>{const v=Math.round(own(o,a.v)*10000);if(v>0){c[a.k]=v;t+=v}});
+  const d=Math.round(DEBTS.filter(x=>o==='합산'||x.owner===o).reduce((s,x)=>s+dNow(x),0)*10000+mortAll(o)*10000);return {t,d,c}}
+function takeSnap(){try{
+  if(WIPED&&!ITEMS.length&&!HOLD.length)return;
+  if(window.GK&&SYNC!=='on')return;
+  if(!ITEMS.length&&!HOLD.length&&!COINS.length)return;
+  const today=todayS(),ym=today.slice(0,7);if(SN[ym]&&SN[ym].u===today)return;
+  SN[ym]={u:today,합산:assetSnapOf('합산'),나:assetSnapOf('나'),배우자:assetSnapOf('배우자')};
+}catch(e){}}
+const snapAt=(y,m,o)=>{const ym=y+'-'+String(m).padStart(2,'0');const s=SN[ym];if(s&&s[o==='공동'?'합산':o])return {...s[o==='공동'?'합산':o],ex:false};
+  if(o==='합산'||o==='공동'){/* 예시 추이(총자산만) */ if(y===2026&&trendM[m-1]>0&&m<12)return {t:trendM[m-1]*1e7,d:0,c:{},ex:true}}return null};
+function snapYearEnd(y,o){for(let m=12;m>=1;m--){const s=snapAt(y,m,o);if(s&&!s.ex)return s}
+  if((o==='합산'||o==='공동')&&y>=2022&&y<=2026&&trendY[y-2022]>0)return {t:trendY[y-2022]*1e7,d:0,c:{},ex:true};return null}
 function Stats(){
-  const W=326,H=190,base0=130,k=85.8/1240000;
-  const rate=income.map((v,i)=>v?saving[i]/v*100:0);
-  let chart='';
-  if(S.stat==='손익'){
-    const bw=17,gap=27;
-    chart=`<svg viewBox="0 0 326 190" width="100%" role="img" aria-label="월별 손익 막대그래프. 0선 위는 흑자, 아래는 적자.">
-     <line x1="0" y1="${base0}" x2="326" y2="${base0}" stroke="var(--sub)" stroke-width="1"/>
-     ${surplus.map((v,i)=>{const h=Math.abs(v)*k,x=5+i*gap;const y=v>=0?base0-h:base0;const ty=v>=0?y-4:y+h+11;
-       return `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="2" fill="${v>=0?'var(--acc)':'var(--neg)'}" ${i+1===S.month?'stroke="var(--fg)" stroke-width="1.5"':''}/><text x="${x+bw/2}" y="${ty}" font-size="11" text-anchor="middle" fill="var(--fg)">${v>=0?'+':'−'}${Math.abs(v)/10000}</text>`}).join('')}
-     ${surplus.map((v,i)=>`<text x="${5+i*gap+8.5}" y="182" font-size="11" text-anchor="middle" fill="var(--sub)">${i+1}</text>`).join('')}</svg>`;
+  const o=S.owner,sv=S.sv==='자산'?'자산':'가계부',sp=S.sp==='연간'?'연간':'월 비교',y=S.year,m=S.month;
+  const top=`<div class="hdr"><h1>통계</h1></div><div class="scroll">${seg(['가계부','자산'],sv,'sv')}${seg(['월 비교','연간'],sp,'sp')}${seg(OWN,o,'owner')}`;
+  const nav=sp==='월 비교'
+    ?`<div class="row" style="justify-content:center;gap:14px"><button class="icb" data-a="mprev" aria-label="이전 달"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><b>${y}년 ${m}월</b><button class="icb" data-a="mnext" aria-label="다음 달"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div>`
+    :`<div class="row" style="justify-content:center;gap:14px"><button class="icb" data-a="yprev" aria-label="이전 해"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><b>${y}년</b><button class="icb" data-a="ynext" aria-label="다음 해"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div>`;
+  const th=(a,b,c)=>`<div class="row sub" style="font-size:11px;padding:6px 0 2px"><span style="flex:1.1">&nbsp;</span><span style="flex:1;text-align:right">${a}</span><span style="flex:1;text-align:right">${b}</span><span style="flex:1;text-align:right">${c}</span></div>`;
+  const tr=(l,a,b,d,bold)=>`<div class="row" style="min-height:40px;font-size:13px;border-top:1px solid var(--line)"><span style="flex:1.1;${bold?'font-weight:700':''}">${l}</span><span class="num" style="flex:1;text-align:right;color:var(--sub)">${a}</span><span class="num" style="flex:1;text-align:right;font-weight:700">${b}</span><span style="flex:1;text-align:right">${d}</span></div>`;
+  let body='';
+  if(sv==='가계부'){
+    if(sp==='월 비교'){
+      const [py,pm]=prevYM(y,m),A=mtot(y,m,o),B=mtot(py,pm,o);
+      const ca=catSum(y,m,o,'지출'),cb=catSum(py,pm,o,'지출');
+      const names=[...new Set([...Object.keys(ca),...Object.keys(cb)])].sort((a,b)=>((ca[b]||0)+(cb[b]||0))-((ca[a]||0)+(cb[a]||0))).slice(0,7);
+      body=`<section class="card" style="padding:12px 16px">${nav}<h2 class="t" style="margin:8px 0 0">수입 · 지출 · 손익</h2>${th(pm+'월',m+'월','증감')}
+       ${tr('수입',KRW(B.i),KRW(A.i),dlt(A.i,B.i,false))}${tr('지출',KRW(B.e),KRW(A.e),dlt(A.e,B.e,true))}${tr('손익',SKRW(B.sur),SKRW(A.sur),dlt(A.sur,B.sur,false),1)}${tr('저축·투자',KRW(B.s),KRW(A.s),dlt(A.s,B.s,false))}${tr('저축률',B.rate.toFixed(1)+'%',A.rate.toFixed(1)+'%',dlt(A.rate,B.rate,false,'%'))}</section>
+       <section class="card" style="padding:12px 16px"><h2 class="t" style="margin:0">지출 항목별 비교</h2>${names.length?th(pm+'월',m+'월','증감')+(Object.keys(cb).length?'':'')+names.map(n=>Object.keys(cb).length?tr(n,KRW(cb[n]||0),KRW(ca[n]||0),dlt(ca[n]||0,cb[n]||0,true)):tr(n,'–',KRW(ca[n]||0),'')).join(''):'<p class="sub" style="padding:10px 0">이 기간에 항목별로 기록된 지출이 없어요.</p>'}
+       <p class="sub" style="font-size:11px;margin-top:6px">항목별은 거래를 쓴 날 기준이에요.</p></section>`;
+    } else {
+      const A=ytot(y,o),B=ytot(y-1,o);
+      const ms=Array.from({length:12},(_,i)=>mtot(y,i+1,o)),sur=ms.map(t=>t.sur),rate=ms.map(t=>t.rate);
+      const mxv=Math.max(1,...sur.map(Math.abs)),k=85/mxv;let chart;
+      if(S.stat==='손익'){const bw=17,gap=27,b0=130;
+        chart=`<svg viewBox="0 0 326 190" width="100%" role="img" aria-label="월별 손익 막대그래프"><line x1="0" y1="${b0}" x2="326" y2="${b0}" stroke="var(--sub)"/>
+        ${sur.map((v,i)=>{const h=Math.abs(v)*k,x=5+i*gap,yy=v>=0?b0-h:b0,tt=v>=0?yy-4:yy+h+11;return `<rect x="${x}" y="${yy}" width="${bw}" height="${h}" rx="2" fill="${v>=0?'var(--acc)':'var(--neg)'}"/>${v?`<text x="${x+bw/2}" y="${tt}" font-size="10" text-anchor="middle" fill="var(--fg)">${v>=0?'+':'−'}${Math.round(Math.abs(v)/10000)}</text>`:''}`}).join('')}
+        ${sur.map((v,i)=>`<text x="${5+i*gap+8.5}" y="182" font-size="11" text-anchor="middle" fill="var(--sub)">${i+1}</text>`).join('')}</svg>`}
+      else{const mx=Math.max(25,...rate),hh=110;
+        chart=`<svg viewBox="0 0 326 190" width="100%" role="img" aria-label="월별 저축률 막대그래프">${rate.map((v,i)=>{const h=Math.max(0,v)/mx*hh,x=5+i*27;return `<rect x="${x}" y="${140-h}" width="17" height="${h}" rx="2" fill="var(--c1)"/><text x="${x+8.5}" y="${136-h}" font-size="10" text-anchor="middle" fill="var(--fg)">${v.toFixed(0)}</text><text x="${x+8.5}" y="162" font-size="11" text-anchor="middle" fill="var(--sub)">${i+1}</text>`}).join('')}</svg>`}
+      const ca=catSum(y,0,o,'지출'),cb=catSum(y-1,0,o,'지출'),names=Object.keys(ca).sort((a,b)=>ca[b]-ca[a]).slice(0,6),cmx=Math.max(1,...names.map(n=>ca[n]));
+      const sc=sur.filter(v=>v>=0).length;
+      body=`<section class="card" style="padding:12px 16px">${nav}<h2 class="t" style="margin:8px 0 0">연간 요약</h2>${th(y-1+'년',y+'년','증감')}
+       ${tr('수입',KRW(B.i),KRW(A.i),dlt(A.i,B.i,false))}${tr('지출',KRW(B.e),KRW(A.e),dlt(A.e,B.e,true))}${tr('손익',SKRW(B.sur),SKRW(A.sur),dlt(A.sur,B.sur,false),1)}${tr('저축·투자',KRW(B.s),KRW(A.s),dlt(A.s,B.s,false))}${tr('저축률',B.rate.toFixed(1)+'%',A.rate.toFixed(1)+'%',dlt(A.rate,B.rate,false,'%'))}</section>
+       <section class="card" style="padding:12px 16px"><div class="row" style="margin-bottom:6px"><h2 class="t">월별 ${S.stat} · ${y}</h2><span class="sub">${S.stat==='손익'?'단위: 만원':'단위: %'}</span></div>${seg(['손익','저축률'],S.stat,'stat')}${chart}
+        <p class="sub" style="margin-top:4px">흑자 <b class="pos">${sc}개월</b> · 적자 <b class="neg">${12-sc}개월</b> · 월평균 손익 ${SKRW(A.sur/12)}</p></section>
+       <section class="card" style="padding:12px 16px"><h2 class="t" style="margin:0 0 4px">지출 항목 TOP ${names.length||''}</h2>${names.length?names.map(n=>`<div style="padding:6px 0"><div class="row" style="font-size:13px"><span>${n}</span><span class="num" style="font-weight:700">${KRW(ca[n])} <span style="font-weight:400;font-size:11px">${dlt(ca[n],cb[n]||0,true)}</span></span></div><div style="height:6px;border-radius:3px;background:var(--line);margin-top:4px"><div style="height:6px;border-radius:3px;background:var(--c1);width:${(ca[n]/cmx*100).toFixed(0)}%"></div></div></div>`).join(''):'<p class="sub" style="padding:10px 0">이 해에 항목별로 기록된 지출이 없어요.</p>'}<p class="sub" style="font-size:11px">증감은 전년 같은 항목 대비예요.</p></section>`;
+    }
   } else {
-    const mx=25,hh=110;
-    chart=`<svg viewBox="0 0 326 190" width="100%" role="img" aria-label="월별 저축률 막대그래프">
-     ${[0,10,20].map(g=>`<line x1="0" x2="326" y1="${140-g/mx*hh}" y2="${140-g/mx*hh}" stroke="var(--line)"/>`).join('')}
-     ${rate.map((v,i)=>{const h=v/mx*hh,x=5+i*27;return `<rect x="${x}" y="${140-h}" width="17" height="${h}" rx="2" fill="var(--c1)" ${i+1===S.month?'stroke="var(--fg)" stroke-width="1.5"':''}/><text x="${x+8.5}" y="${136-h}" font-size="10" text-anchor="middle" fill="var(--fg)">${v.toFixed(0)}</text><text x="${x+8.5}" y="162" font-size="11" text-anchor="middle" fill="var(--sub)">${i+1}</text>`}).join('')}</svg>`;
+    const NOREC='<p class="sub" style="padding:10px 0">아직 기록이 없어요. 앱을 열 때마다 자산이 자동으로 기록돼서, 이번 달부터 차곡차곡 쌓여요.</p>';
+    const real=todayS(),ry=+real.slice(0,4),rm=+real.slice(5,7);
+    const cur=(yy,mm)=>(yy===ry&&mm===rm)?{...assetSnapOf(o==='공동'?'합산':o),ex:false}:snapAt(yy,mm,o);
+    const ao=o==='공동'?'합산':o;
+    if(sp==='월 비교'){
+      const [py,pm]=prevYM(y,m),A=cur(y,m),B=cur(py,pm);
+      if(!A){body=`<section class="card" style="padding:12px 16px">${nav}${NOREC}</section>`}
+      else{
+        const net=s=>s.t-s.d;
+        const cats=[...new Set([...Object.keys(A.c),...Object.keys(B?B.c:{})])].sort((a,b)=>(A.c[b]||0)-(A.c[a]||0));
+        body=`<section class="card" style="padding:12px 16px">${nav}<h2 class="t" style="margin:8px 0 0">자산 · 부채 · 순자산</h2>${B?th(pm+'월',m+'월','증감'):''}
+         ${B&&B.ex?tr('총자산',KRW(B.t),KRW(A.t),dlt(A.t,B.t,false),1)+tr('부채','–',KRW(A.d),'')+tr('순자산','–',KRW(net(A)),''):B?tr('총자산',KRW(B.t),KRW(A.t),dlt(A.t,B.t,false),1)+tr('부채',KRW(B.d),KRW(A.d),dlt(A.d,B.d,true))+tr('순자산',KRW(net(B)),KRW(net(A)),dlt(net(A),net(B),false),1):tr('총자산','',KRW(A.t),'')+tr('부채','',KRW(A.d),'')+tr('순자산','',KRW(net(A)),'')}
+         ${B&&B.ex?'<p class="sub" style="font-size:11px;margin-top:4px">지난달 값은 예시 추이(총자산)예요. 앱이 기록한 값이 아니에요.</p>':''}${B?'':'<p class="sub" style="font-size:11px;margin-top:4px">저번달 기록이 없어서 이번 값만 보여요. 다음 달부터 비교돼요.</p>'}</section>
+         <section class="card" style="padding:12px 16px"><h2 class="t" style="margin:0">자산 종류별</h2>${B&&Object.keys(B.c).length?th(pm+'월',m+'월','증감'):''}${cats.map(n=>B&&Object.keys(B.c).length?tr(KL(n),KRW(B.c[n]||0),KRW(A.c[n]||0),dlt(A.c[n]||0,B.c[n]||0,false)):tr(KL(n),'',KRW(A.c[n]||0),'')).join('')||NOREC}</section>`;
+      }
+    } else {
+      const months=Array.from({length:12},(_,i)=>cur(y,i+1)),vals=months.map(s=>s&&s.t>0?s.t:null);
+      const hasM=vals.filter(v=>v!=null).length;
+      const A=snapYearEnd(y,ao),B=snapYearEnd(y-1,ao);
+      const first=months.find(s=>s&&!s.ex)||null;
+      let chart='';
+      if(hasM>=1){const vs=vals.filter(v=>v!=null),mx=Math.max(...vs),mn=Math.min(0,...vs),rg=(mx-mn)||1,bh=100,b0=118;
+        chart=`<svg viewBox="0 0 326 150" width="100%" role="img" aria-label="월별 총자산">${vals.map((v,i)=>{if(v==null)return '';const h=Math.max(2,(v-mn)/rg*bh),x=5+i*27;return `<rect x="${x}" y="${b0-h}" width="17" height="${h}" rx="2" fill="var(--c1)" opacity="${months[i]&&months[i].ex?.45:1}"/><text x="${x+8.5}" y="${b0-h-4}" font-size="9" text-anchor="middle" fill="var(--fg)">${v>=1e8?(v/1e8).toFixed(1):Math.round(v/1e4/100)/1}</text>`}).join('')}${vals.map((v,i)=>`<text x="${5+i*27+8.5}" y="136" font-size="11" text-anchor="middle" fill="var(--sub)">${i+1}</text>`).join('')}</svg><p class="sub" style="font-size:11px">막대 위 숫자: 1 이상은 억원, 그 미만은 백만원 · 흐린 막대는 예시 추이</p>`}
+      const netA=A?A.t-A.d:0,netB=B?B.t-B.d:0;
+      body=`<section class="card" style="padding:12px 16px">${nav}<h2 class="t" style="margin:8px 0 0">연말 기준 비교</h2>${A&&B&&(A.ex||B.ex)?th(y-1+'년',y+'년','증감')+tr('총자산',KRW(B.t),KRW(A.t),dlt(A.t,B.t,false),1):A&&B?th(y-1+'년',y+'년','증감')+tr('총자산',KRW(B.t),KRW(A.t),dlt(A.t,B.t,false),1)+tr('부채',KRW(B.d),KRW(A.d),dlt(A.d,B.d,true))+tr('순자산',KRW(netB),KRW(netA),dlt(netA,netB,false),1):(A?tr('총자산','',KRW(A.t),'')+tr('순자산','',KRW(netA),'')+'<p class="sub" style="font-size:11px;margin-top:4px">작년 기록이 없어서 올해 값만 보여요.</p>':NOREC)}
+        ${(A&&A.ex)||(B&&B.ex)?'<p class="sub" style="font-size:11px">예시 추이(총자산)가 섞여 있어요.</p>':''}</section>
+       <section class="card" style="padding:12px 16px"><h2 class="t" style="margin:0 0 4px">월별 총자산 · ${y}</h2>${chart||NOREC}</section>`;
+      void first;
+    }
   }
-  const sc=surplus.filter(v=>v>=0).length, tot=surplus.reduce((a,b)=>a+b,0), avg=rate.reduce((a,b)=>a+b,0)/12;
-  const T=totals(S.month,'합산');
-  const worst=surplus.map((v,i)=>[i+1,v]).filter(x=>x[1]<0).sort((a,b)=>a[1]-b[1]);
-  return `<div class="hdr"><h1>통계</h1></div><div class="scroll">${seg(['손익','저축률'],S.stat,'stat')}${seg(OWN,S.owner,'owner')}
-  <section class="card" style="padding:12px 16px"><div class="row" style="margin-bottom:4px"><h2 class="t">${S.stat==='손익'?'월별 손익 · '+S.year:'월별 저축률 · '+S.year}</h2><span class="sub">${S.stat==='손익'?'단위: 만원':'단위: %'}</span></div>${chart}
-   <p class="sub">${S.stat==='손익'?'0선 위 +는 흑자, 아래 −는 적자 · 손익 = 수입 − 지출':'굵은 테두리는 선택한 '+S.month+'월'}</p></section>
-  <div style="display:flex;gap:8px"><div class="card" style="flex:1;padding:10px"><div class="sub">흑자 / 적자</div><div class="num" style="font-size:14px;font-weight:700"><span class="pos">${sc}개월</span> / <span class="neg">${12-sc}개월</span></div></div>
-   <div class="card" style="flex:1;padding:10px"><div class="sub">누적 수입−지출</div><div class="num pos" style="font-size:14px;font-weight:700">${man(tot)}</div></div>
-   <div class="card" style="flex:1;padding:10px"><div class="sub">저축률 평균</div><div class="num" style="font-size:14px;font-weight:700">${avg.toFixed(1)}%</div></div></div>
-  <section class="card" style="padding:12px 16px 4px"><h2 class="t" style="margin-bottom:2px">적자 큰 달</h2>${worst.map(([m,v])=>`<div class="it"><span>${m}월</span><span class="num neg" style="font-weight:700">${man(v)}</span></div>`).join('')}</section></div>`;
+  return top+body+`</div>`;
 }
 function Assets(){
   const ao=S.owner==='공동'?'합산':S.owner, sub=S.sub;
@@ -850,7 +915,7 @@ function MortSheet(){const t=S.mortT,mp=String(t).startsWith('p:')?propById(Stri
   <p class="sub">은행 앱에서 확인한 잔액을 한 번만 넣으면 돼요. 이 시점부터 가계부에 적는 ‘${d?d.sub:mp?mp.sub:'주담대 원금'}’이 자동으로 빼져요.</p>
   <button class="btn" data-a="savemort">저장</button>${d?`<button class="btn ghost" style="color:var(--neg)" data-a="deldebt">이 부채 삭제</button>`:''}</div></div>`}
 function render(){
-  syncUp();calcMonthly();
+  takeSnap();syncUp();calcMonthly();
   const app=$('#app');
   app.className='app'+(S.mode==='dark'?' m-dark':S.mode==='light'?' m-light':'');
   const body={home:Home,ledger:Ledger,stats:Stats,assets:Assets,more:More}[S.tab]();
@@ -879,6 +944,10 @@ document.addEventListener('click',e=>{
   else if(a==='mprev'){if(S.month<=1){S.month=12;S.year--}else S.month--}
   else if(a==='mnext'){if(S.month>=12){S.month=1;S.year++}else S.month++}
   else if(a==='stat')S.stat=v;
+  else if(a==='sv')S.sv=v;
+  else if(a==='sp')S.sp=v;
+  else if(a==='yprev')S.year--;
+  else if(a==='ynext')S.year++;
   else if(a==='sub'){S.sub=v;S.back=null}
   else if(a==='gosub'){S.back={sub:S.sub,y:document.querySelector('.scroll')?.scrollTop||0};S.sub=v;S.setY=0;try{history.pushState({gk:1},'');S.pushed=true}catch(e){S.pushed=false}}
   else if(a==='subback'){if(S.pushed){S.pushed=false;try{history.back();return}catch(e){}}goBack()}
@@ -1090,12 +1159,12 @@ const rel=o=>o==='A'?(ISOWNER?'나':'배우자'):o==='B'?(ISOWNER?'배우자':'�
 const legacy=o=>o==='나'?'A':o==='배우자'?'B':o;
 const cOwn=a=>a.map(x=>({...x,owner:canon(x.owner)}));
 let WIPED=false;
-function zeroBase(){WIPED=true;STOCKOWN.공동=STOCKOWN.나=STOCKOWN.배우자=0;[BASE_I,BASE_S,BASE_E,BASE_V].forEach(a=>a.fill(0));trendM.fill(0);trendY.fill(0)}
+function zeroBase(){WIPED=true;Object.keys(SN).forEach(k=>delete SN[k]);STOCKOWN.공동=STOCKOWN.나=STOCKOWN.배우자=0;[BASE_I,BASE_S,BASE_E,BASE_V].forEach(a=>a.fill(0));trendM.fill(0);trendY.fill(0)}
 function doWipe(){
   zeroBase();TX.length=0;ITEMS.length=0;COINS.length=0;HOLD.length=0;DEBTS.length=0;
   PROPS.length=0;
 }
-const cfgNow=()=>JSON.stringify({v:2,ITEMS:cOwn(ITEMS),COINS:cOwn(COINS),HOLD:cOwn(HOLD),PROPS,DEBTS:cOwn(DEBTS),PM,CB,W:WIPED?1:0});
+const cfgNow=()=>JSON.stringify({v:2,ITEMS:cOwn(ITEMS),COINS:cOwn(COINS),HOLD:cOwn(HOLD),PROPS,DEBTS:cOwn(DEBTS),PM,CB,SN,W:WIPED?1:0});
 const txj=t=>{const r={...t,own:canon(t.own),v:2};delete r._j;return JSON.stringify(r)};
 function syncUp(){
   TX.forEach(t=>{if(!t.id){t.id='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);t.ord=Math.max(0,...TX.map(x=>x.ord||0))+1}});
@@ -1114,7 +1183,7 @@ const softRender=()=>{const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SEL
 function applyCfg(json){
   try{const o=JSON.parse(json),rp=(a,n)=>{a.length=0;a.push(...(n||[]))};
     const toRel=a=>(a||[]).map(x=>({...x,owner:o.v===2?rel(x.owner):rel(legacy(x.owner))}));
-    rp(ITEMS,toRel(o.ITEMS));rp(COINS,toRel(o.COINS));rp(HOLD,toRel(o.HOLD));rp(DEBTS,toRel(o.DEBTS));rp(PM,o.PM);if(o.W&&!WIPED)zeroBase();if(o.CB==='쓴 날'||o.CB==='결제일')CB=o.CB;
+    rp(ITEMS,toRel(o.ITEMS));rp(COINS,toRel(o.COINS));rp(HOLD,toRel(o.HOLD));rp(DEBTS,toRel(o.DEBTS));rp(PM,o.PM);if(o.SN&&typeof o.SN==='object'){for(const k of Object.keys(o.SN)){if(!SN[k]||(o.SN[k].u||'')>=(SN[k].u||''))SN[k]=o.SN[k]}}if(o.W&&!WIPED)zeroBase();if(o.CB==='쓴 날'||o.CB==='결제일')CB=o.CB;
     PROPS.length=0;
     if(Array.isArray(o.PROPS))PROPS.push(...o.PROPS);
     else if(o.PROP&&o.PROP.name){PROPS.push({...o.PROP,id:'p1',sub:'주담대 원금',isub:'주담대 이자',link:{on:false,apt:'',area:0,upd:''},trades:[]})}
