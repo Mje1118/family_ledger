@@ -1237,6 +1237,18 @@ async function impLoadFile(f){const I=S.imp;if(!I)return;I.loading=true;I.err=''
     impStart(rows,f.name||'')
   }catch(e){I.loading=false;I.err=e.message==='XLSX'?'엑셀을 읽는 도구를 불러오지 못했어요. 인터넷 연결을 확인하거나, 엑셀에서 ‘CSV로 저장’한 파일을 올려 주세요.':'파일을 읽지 못했어요. 엑셀·CSV 파일인지 확인해 주세요.'}
   render()}
+function impGrouped(rows){const DL=/^(\d{2,4})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})\s*(\([월화수목금토일]\))?$/,AMR=/^-?\d{1,3}(,\d{3})*원$|^-?\d+원$/;
+  let cur=null;const out=[['이용일','가맹점','이용금액']];
+  rows.forEach((r,ri)=>{const line=r.join(' ').trim();let m=line.match(DL);
+    if(m){let y=+m[1];if(y<100)y+=2000;cur=y+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[3]).slice(-2);return}
+    if(!cur)return;
+    const ai=r.findIndex(c=>AMR.test(String(c).replace(/\s/g,'')));if(ai<0)return;
+    const memo=r.filter((c,i)=>i!==ai).join(' ').trim();if(!memo)return;
+    let amt=String(r[ai]).replace(/\s/g,'').replace('원','');
+    const nxt=(rows[ri+1]||[]).join(' ')+' '+(rows[ri+2]||[]).join(' ');
+    if(/취소/.test(nxt.split('적립')[0]))amt='-'+amt.replace('-','');
+    out.push([cur,memo,amt])});
+  return out.length>1?out:null}
 function impStart(rows,name){const I=S.imp;
   rows=rows.filter(r=>r.some(x=>String(x).trim()));
   if(rows.length<2){I.loading=false;I.err='읽을 수 있는 내용이 없어요.';return}
@@ -1244,7 +1256,8 @@ function impStart(rows,name){const I=S.imp;
   const hay=(name+' '+rows.slice(0,Math.max(d.hdr+1,0)).map(r=>r.join(' ')).join(' '));
   const g=PM.find(x=>{const s=x.n.replace(/카드|체크|통장|뱅크|은행/g,'');return s.length>=2&&hay.includes(s)});I.pay=g?g.n:'';
   I.showmap=!(d.map.date>=0&&(d.map.amt>=0||d.map.out>=0||d.map.in>=0));
-  impBuild()}
+  impBuild();
+  if(!(I.items||[]).length){const g=impGrouped(rows);if(g){const d2=impDetect(g);I.rows=g;I.hdr=d2.hdr;I.map=d2.map;I.heads=d2.heads;I.showmap=false;impBuild()}}}
 function ImpSheet(){const I=S.imp;
   const head=`<div class="row"><h2 class="t" style="font-size:18px">내역 가져오기</h2><button class="icb" data-a="closeimp" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
   let body='';
@@ -1268,7 +1281,7 @@ function ImpSheet(){const I=S.imp;
     ${I.showmap?`<div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">${mapSel('date','날짜')}${mapSel('memo','내용·가맹점')}${mapSel('amt','금액')}${mapSel('out','출금')}${mapSel('in','입금')}${mapSel('type','구분')}<p class="sub">출금·입금 열이 따로 있으면 ‘금액’은 사용 안 함으로 두세요.</p></div>`:''}
     ${(sk.year||sk.nodate||sk.noamt)?`<p class="sub">제외됨: ${[sk.year?'연도를 읽지 못한 내역 '+sk.year+'건':'',sk.nodate?'날짜를 읽지 못한 줄 '+sk.nodate+'건':'',sk.noamt?'금액이 없는 줄 '+sk.noamt+'건':''].filter(Boolean).join(', ')}</p>`:''}
     ${items.length?`<div class="row"><b id="impcnt" style="font-size:14px">${n}건 선택됨</b><span><button class="link" data-a="impall" data-v="on">전체 선택</button> · <button class="link" data-a="impall" data-v="off">전체 해제</button></span></div>
-    <div id="implist">${items.map(x=>`<div class="it" style="gap:10px;align-items:flex-start;padding:10px 0"><input type="checkbox" class="impck" data-k="${x.k}" ${x.on?'checked':''} aria-label="가져오기" style="margin-top:3px;width:20px;height:20px;flex:none"><div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:8px"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px">${impEsc(x.memo)}</b><span class="num" style="flex:none">${x.type==='수입'?'+':'-'}${fmt(x.amt)}</span></div><div class="sub" style="font-size:12px">${x.d}${x.note?' · '+impEsc(x.note):''}</div><select class="inp impcat" data-k="${x.k}" style="margin-top:4px;height:34px;font-size:13px">${impOpts(x.type+'|'+x.cat+'|'+x.sub)}</select></div></div>`).join('')}</div>`:`<p class="sub">가져올 내역을 찾지 못했어요. 위의 ‘열 직접 지정’에서 날짜와 금액 열을 골라 주세요.</p>`}
+    <div id="implist">${items.map(x=>`<div class="it" style="gap:10px;align-items:flex-start;padding:10px 0"><input type="checkbox" class="impck" data-k="${x.k}" ${x.on?'checked':''} aria-label="가져오기" style="margin-top:3px;width:20px;height:20px;flex:none"><div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:8px"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px">${impEsc(x.memo)}</b><span class="num" style="flex:none">${x.type==='수입'?'+':'-'}${fmt(x.amt)}</span></div><div class="sub" style="font-size:12px">${x.d}${x.note?' · '+impEsc(x.note):''}</div><select class="inp impcat" data-k="${x.k}" style="margin-top:4px;height:34px;font-size:13px">${impOpts(x.type+'|'+x.cat+'|'+x.sub)}</select></div></div>`).join('')}</div>`:`<p class="sub">가져올 내역을 찾지 못했어요. 위의 ‘열 직접 지정’에서 날짜와 금액 열을 골라 주세요.</p><div class="card" style="padding:12px"><b style="font-size:13px">앱이 읽은 내용 (처음 15줄)</b><div class="sub" style="font-size:11px;word-break:break-all;margin-top:6px">${(I.rows||[]).slice(0,15).map(r=>impEsc(r.join(' | ').slice(0,120))).join('<br>')||'읽은 내용이 없어요.'}</div></div>`}
     <div style="display:flex;gap:8px;position:sticky;bottom:-16px;background:var(--app);padding:10px 0 4px"><button class="btn" style="background:var(--card);color:var(--fg);border:1px solid var(--line);flex:1" data-a="impback">다른 파일</button><button id="impgo" class="btn" style="flex:2" data-a="impgo">${n}건 가져오기</button></div>`}
   return `<div class="sheet-bg" data-a="closeimp"><div class="sheet" role="dialog" aria-label="내역 가져오기" data-stop="1">${head}${body}</div></div>`}
 function impCount(){const I=S.imp;if(!I)return;const n=(I.items||[]).filter(x=>x.on).length;const a=document.getElementById('impcnt'),b=document.getElementById('impgo');if(a)a.textContent=n+'건 선택됨';if(b)b.textContent=n+'건 가져오기'}
