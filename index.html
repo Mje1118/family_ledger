@@ -852,8 +852,8 @@ document.addEventListener('click',e=>{
     const ci=CAT.지출['대출이자'],rp=CAT['저축·투자']['대출상환'];if(!ci.includes(nm+' 이자'))ci.push(nm+' 이자');if(!rp.includes(nm+' 원금'))rp.push(nm+' 원금');
     S.assetSheet=false;S.sub='종합';toast(`${f.owner} · ${nm} −${fmt(n)}원을 추가했어요.`);return}
   else if(a==='akarat'){S.af.don=$('#adon')?.value||'';S.af.gbuy=$('#agbuy')?.value||'';S.af.name=$('#aname')?.value??S.af.name;S.af.karat=+v}
-  else if(a==='akind'){S.af.amt=$('#aamt')?.value??S.af.amt;S.af.name=$('#aname')?.value??S.af.name;S.af.kind=v}
-  else if(a==='aown'){S.af.amt=$('#aamt').value;S.af.name=$('#aname').value;S.af.owner=v}
+  else if(a==='akind'){S.af.don=$('#adon')?.value??S.af.don;S.af.gbuy=$('#agbuy')?.value??S.af.gbuy;S.af.amt=$('#aamt')?.value??S.af.amt;S.af.name=$('#aname')?.value??S.af.name;S.af.kind=v}
+  else if(a==='aown'){S.af.amt=$('#aamt')?.value??S.af.amt;S.af.name=$('#aname')?.value??S.af.name;S.af.don=$('#adon')?.value??S.af.don;S.af.gbuy=$('#agbuy')?.value??S.af.gbuy;S.af.owner=v}
   else if(a==='togstock'){S.assetSheet=false;S.addStock=true;S.stockForm={q:'',res:null,sel:null,manual:false,tk:'',nm:'',px:'',qty:'',owner:['나','배우자'].includes(S.owner)?S.owner:'나'}}
   else if(a==='saveasset'){
     const f=S.af;
