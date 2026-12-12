@@ -241,7 +241,9 @@ let ITEMS=[
 let COINS=[{tk:'BTC',nm:'비트코인',owner:'나',qty:0.05,buy:90000000,px:130000000},{tk:'ETH',nm:'이더리움',owner:'배우자',qty:0.8,buy:3500000,px:4500000}];
 const posBV=q=>q.bv!=null?q.bv:q.qty*(q.buy!=null?q.buy:q.px)*(q.us?1380:1);
 const posVal=q=>q.qty*curPx(q)*(q.us?FX:1);
-const iAmt=i=>(i.pos&&i.pos.length)?i.amt+i.pos.reduce((a,q)=>a+(posVal(q)-posBV(q)),0)/10000:i.amt;
+let GP=960000,GP_T=0;const gpDon=k=>GP*(k||24)/24;
+const gVal=r=>r.don?r.don*gpDon(r.karat)/10000:r.amt;
+const iAmt=i=>i.don?gVal(i):(i.pos&&i.pos.length)?i.amt+i.pos.reduce((a,q)=>a+(posVal(q)-posBV(q)),0)/10000:i.amt;
 const ASSET=()=>CATS.map(a=>{const v={공동:0,나:0,배우자:0};if(a.k==='주식')Object.assign(v,stockOwn());else if(a.k==='코인')COINS.forEach(c=>v[c.owner]+=c.qty*c.px/10000);else ITEMS.filter(i=>i.kind===a.k).forEach(i=>v[i.owner]+=iAmt(i));return {...a,v}});
 const KINDS=Object.fromEntries(CATS.map(c=>[c.k,c.k]));
 const KPH={부동산:'예: 우리집',연금저축:'예: 연금저축 2',ISA:'예: ISA 2',IRP:'예: IRP 2',금:'예: 골드바 24K',현금:'예: 입출금 통장',예금:'예: 정기예금',적금:'예: 자유적금',코인:'예: BTC'};
@@ -550,14 +552,15 @@ function Assets(){
   } else if(sub==='현금'){
     body=groupTop('현금성 자산',['현금','예금','적금'])+mini('현금')+mini('예금')+mini('적금');
   } else {
-    const rows=rowsOf('금'), tot=rows.reduce((a,r)=>a+r.amt,0)*10000;
-    body=`<section class="card"><div class="sub">금 1돈 · 24K</div><p class="num" style="font-size:28px;font-weight:700">960,000원</p>
-   <p class="num pos" style="font-size:13px">+8,000원 (+0.8%) 어제 대비</p>
-   <p class="sub" style="margin-top:6px">1g 약 256,000원 · 갱신 15분 전 · 지연될 수 있어요</p></section>
-   <section class="card" style="padding:12px 16px 4px"><div class="row"><h2 class="t">내 금${ao==='합산'?'':' · '+ao}</h2><b class="num">${fmt(tot)}원</b></div>
-   ${rows.length?rows.map(r=>`<div class="it"><div class="l"><b>${r.name}</b><span class="sub">${r.owner}</span></div><span class="num" style="font-weight:700">${fmt(r.amt*10000)}</span></div>`).join(''):`<p class="empty" style="padding:16px 8px">등록된 금이 없어요.</p>`}</section>
+    const rows=rowsOf('금'), tot=rows.reduce((a,r)=>a+gVal(r),0)*10000;
+    const bought=rows.filter(r=>r.don&&r.gbuy>0), bc=bought.reduce((a,r)=>a+r.gbuy,0), bv=bought.reduce((a,r)=>a+gVal(r)*10000,0);
+    body=`<section class="card"><div class="row" style="margin-bottom:2px"><div class="sub">내 금 총 평가금액${ao==='합산'?'':' · '+ao}</div></div><p class="num" style="font-size:28px;font-weight:700">${fmt(tot)}원</p>
+   ${bc?`<p style="font-size:13px;margin-top:2px">${rtn(bv-bc,pct(bv,bc))}</p>`:''}
+   <p class="sub" style="margin-top:6px;font-size:12px">금 1돈 24K ${fmt(GP)}원${GP_T?' · 시세 '+new Date(GP_T).toTimeString().slice(0,5)+' 기준':' · 예시 시세'} · 국제 금값 환산이라 시중 매입·매도가와 다를 수 있어요</p></section>
+   <section class="card" style="padding:12px 16px 4px">
+   ${rows.length?rows.map(r=>{const v=gVal(r)*10000,g=r.don&&r.gbuy>0?v-r.gbuy:null;return `<div class="it sr"><div class="l"><b>${r.name}</b><span class="sub">${r.don?r.don+'돈 · '+(r.karat||24)+'K':''}${ao==='합산'?(r.don?' · ':'')+r.owner:''}</span></div><div class="rt"><div class="num" style="font-weight:700;font-size:16px;color:var(--fg)">${fmt(v)}원</div>${g!=null?`<div style="font-size:12px">${rtn(g,pct(v,r.gbuy))}</div>`:''}</div>${delb('ITEMS',ITEMS.indexOf(r),r.name)}</div>`}).join(''):`<p class="empty" style="padding:16px 8px">등록된 금이 없어요.</p>`}</section>
    <button class="btn ghost" data-a="openasset" data-k="금">+ 금 추가</button>
-   <p class="sub">시세는 샘플입니다. 실제 앱에서는 서버가 주기적으로 가져와 갱신 시각과 함께 보여줘요.</p>`;
+   `;
   }
   return hdr+`<div class="scroll">${seg(['합산','나','배우자'],ao,'owner')}${tabs}${S.back&&S.back.sub!==sub?`<div style="padding:2px 0 10px"><button class="link" data-a="subback">← ${S.back.sub} 보유 자산으로 돌아가기</button></div>`:''}${body}</div>`;
 }
@@ -599,6 +602,7 @@ function Sheet(){
    ${f.type==='이체'?`<p class="sub">${isCard(f.to)?(CB==='결제일'?'카드대금 결제는 이 날짜의 지출로 잡혀요. 카드로 쓴 금액은 지출에서 빠져서 이중으로 잡히지 않아요.':'카드로 쓴 금액은 쓴 날 이미 지출로 잡혀서, 카드대금은 지출로 또 잡히지 않아요.'):'이체는 수입·지출·손익에 포함되지 않아요.'}</p>`:''}
    <button class="btn" data-a="save">저장</button></div></div>`;
 }
+function gPrev(f){const d=parseFloat(f.don);return d>0?`현재 평가금액 약 ${fmt(Math.round(d*gpDon(f.karat||24)))}원 (1돈 ${fmt(Math.round(gpDon(f.karat||24)))}원 기준)`:`돈 수만 적으면 현재 시세로 평가금액을 계산해요. (1돈 = 3.75g)`}
 function AssetSheet(){const f=S.af,ks=Object.keys(KINDS),isD=f.mode==='부채';
   return `<div class="sheet-bg" data-a="closeasset"><div class="sheet" role="dialog" aria-label="${isD?'부채 추가':'자산 추가'}" data-stop="1">
   <div class="row"><h2 class="t" style="font-size:18px">${isD?'부채 추가':'자산 추가'}</h2><button class="icb" data-a="closeasset" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -610,7 +614,9 @@ function AssetSheet(){const f=S.af,ks=Object.keys(KINDS),isD=f.mode==='부채';
   <button class="btn" data-a="savedebt">부채 저장</button>`:`
   <div class="field"><label>자산 종류</label><div class="chips">${ks.map(k=>`<button class="chip ${f.kind===k?'on':''}" data-a="akind" data-v="${k}">${k}</button>`).join('')}</div></div>
   ${f.kind==='부동산'?`<p class="sub">부동산은 주소 검색으로 단지를 찾고 동·호수, 매입금액, 평가금액, 주담대 잔액을 입력해요.</p><button class="btn" data-a="toprop">부동산 추가로 이동</button>`:f.kind==='코인'?`<p class="sub">코인은 티커, 수량, 평균 매입가로 입력해요.</p><button class="btn" data-a="togcoin">코인 추가로 이동</button>`:f.kind==='주식'?`<p class="sub">주식은 종목마다 티커, 매입 단가, 수량으로 입력해요.</p><button class="btn" data-a="togstock">종목 추가로 이동</button>`:`
-  <div class="field"><label for="aamt">현재 평가금액 (원)</label><input id="aamt" class="inp amt num" inputmode="numeric" placeholder="0" value="${f.amt}"></div>
+  ${f.kind==='금'?`<div class="field"><label>순도</label><div class="chips">${[24,18,14].map(k=>`<button class="chip ${(f.karat||24)===k?'on':''}" data-a="akarat" data-v="${k}">${k}K</button>`).join('')}</div></div>
+  <div class="field"><label for="adon">무게 (돈)</label><input id="adon" class="inp amt num" inputmode="decimal" placeholder="예: 3.75" value="${f.don||''}"><p id="gprev" class="sub" style="margin-top:6px">${gPrev(f)}</p></div>
+  <div class="field"><label for="agbuy">매입 총액 (원, 선택)</label><input id="agbuy" class="inp amt num" inputmode="numeric" placeholder="수익률을 보려면 입력해요" value="${f.gbuy||''}"></div>`:`<div class="field"><label for="aamt">현재 평가금액 (원)</label><input id="aamt" class="inp amt num" inputmode="numeric" placeholder="0" value="${f.amt}"></div>`}
   <div class="field"><label for="aname">이름</label><input id="aname" class="inp" placeholder="${KPH[f.kind]}" value="${f.name}"></div>
   <div class="field"><label>소유자</label>${seg(['나','배우자'],f.owner,'aown')}</div>
   <p class="sub">매달 말에 금액만 바꿔 주면 자산 추이에 반영돼요.</p>
@@ -645,14 +651,14 @@ function sfCap(){const f=S.stockForm,g=id=>{const e=document.getElementById(id);
   [['sq','q'],['tk','tk'],['snm','nm'],['px','px'],['qty','qty']].forEach(([id,k])=>{const v=g(id);if(v!==null)f[k]=v})}
 async function refreshQuotes(manual,extra){
   if(!window.GK||!GK.fn){QT_ERR='로그인한 앱에서만 시세를 불러와요';return}
-  const syms=new Set(['KRW=X',...(extra||[])]);HOLD.forEach(h=>syms.add(symOf(h)));ITEMS.forEach(i=>(i.pos||[]).forEach(q=>syms.add(symOf(q))));
-  if(syms.size<=1&&!manual)return;
+  const syms=new Set(['KRW=X','GC=F',...(extra||[])]);HOLD.forEach(h=>syms.add(symOf(h)));ITEMS.forEach(i=>(i.pos||[]).forEach(q=>syms.add(symOf(q))));
+  if(syms.size<=2&&!manual&&!ITEMS.some(i=>i.don))return;
   try{const r=await GK.fn('hyper-api',{kind:'quote',syms:[...syms]});const qs=r.quotes;
     if(!qs)throw new Error('OLD');
     Object.keys(qs).forEach(k=>{QT[k]=qs[k]});
     const fixNm=x=>{const q=QT[symOf(x)];let n=x.nm;if(q&&q.name&&(!n||n===x.tk||/^[0-9A-Z]{6}$/.test(n))&&q.name!==symOf(x))n=q.name;n=shortNm(n);if(n&&n!==x.nm){x.nm=n;return 1}return 0};
-    let ch=0;HOLD.forEach(x=>{ch+=fixNm(x)});ITEMS.forEach(i=>(i.pos||[]).forEach(x=>{ch+=fixNm(x)}));if(qs['KRW=X']&&qs['KRW=X'].p>500)FX=qs['KRW=X'].p;QT_T=Date.now();QT_ERR='';
-    if(manual){const miss=[...syms].filter(x=>x!=='KRW=X'&&!qs[x]);toast(miss.length?`${miss.length}개 종목 시세를 못 가져왔어요.`:'시세를 갱신했어요.')}
+    let ch=0;HOLD.forEach(x=>{ch+=fixNm(x)});ITEMS.forEach(i=>(i.pos||[]).forEach(x=>{ch+=fixNm(x)}));if(qs['KRW=X']&&qs['KRW=X'].p>500)FX=qs['KRW=X'].p;if(qs['GC=F']&&qs['GC=F'].p>100&&FX>500){GP=Math.round(qs['GC=F'].p*FX/31.1035*3.75/100)*100;GP_T=Date.now()}QT_T=Date.now();QT_ERR='';
+    if(manual){const miss=[...syms].filter(x=>x!=='KRW=X'&&x!=='GC=F'&&!qs[x]);toast(miss.length?`${miss.length}개 종목 시세를 못 가져왔어요.`:'시세를 갱신했어요.')}
   }catch(e){QT_ERR=e.message==='NOFN'?'시세 서버가 아직 준비되지 않았어요':'시세를 불러오지 못했어요 (함수를 최신 코드로 다시 배포했는지 확인해 주세요)';if(manual)toast(QT_ERR)}
   if(!manual&&!S.addStock)softRender()}
 setInterval(()=>{if(!document.hidden)refreshQuotes(false)},300000);
@@ -844,11 +850,17 @@ document.addEventListener('click',e=>{
     const f=S.af;DEBTS.push({name:nm,owner:f.owner,base:n/10000,sub:nm+' 원금'});
     const ci=CAT.지출['대출이자'],rp=CAT['저축·투자']['대출상환'];if(!ci.includes(nm+' 이자'))ci.push(nm+' 이자');if(!rp.includes(nm+' 원금'))rp.push(nm+' 원금');
     S.assetSheet=false;S.sub='종합';toast(`${f.owner} · ${nm} −${fmt(n)}원을 추가했어요.`);return}
+  else if(a==='akarat'){S.af.don=$('#adon')?.value||'';S.af.gbuy=$('#agbuy')?.value||'';S.af.name=$('#aname')?.value??S.af.name;S.af.karat=+v}
   else if(a==='akind'){S.af.amt=$('#aamt')?.value??S.af.amt;S.af.name=$('#aname')?.value??S.af.name;S.af.kind=v}
   else if(a==='aown'){S.af.amt=$('#aamt').value;S.af.name=$('#aname').value;S.af.owner=v}
   else if(a==='togstock'){S.assetSheet=false;S.addStock=true;S.stockForm={q:'',res:null,sel:null,manual:false,tk:'',nm:'',px:'',qty:'',owner:['나','배우자'].includes(S.owner)?S.owner:'나'}}
   else if(a==='saveasset'){
-    const n=parseInt(($('#aamt').value||'').replace(/[^0-9]/g,''),10), f=S.af;
+    const f=S.af;
+    if(f.kind==='금'){const d=parseFloat($('#adon').value),gb=parseInt(($('#agbuy').value||'').replace(/[^0-9]/g,''),10)||0,k=f.karat||24;
+      if(!(d>0)){toast('무게(돈)를 입력해 주세요.');return}
+      const nm=($('#aname').value||'').trim()||'금';
+      ITEMS.push({kind:'금',name:nm,owner:f.owner,don:d,karat:k,gbuy:gb,amt:Math.round(d*gpDon(k)/10000)});S.assetSheet=false;toast(`${f.owner} · ${nm} ${d}돈을 추가했어요.`);return}
+    const n=parseInt(($('#aamt').value||'').replace(/[^0-9]/g,''),10);
     if(!n){S.af.name=$('#aname').value;toast('금액을 입력해 주세요.');return}
     const name=($('#aname').value||'').trim()||f.kind;
     ITEMS.push({kind:KINDS[f.kind],name,owner:f.owner,amt:n/10000});S.assetSheet=false;toast(`${f.owner} · ${name} ${fmt(n)}원을 추가했어요.`);return;
@@ -1015,8 +1027,9 @@ document.addEventListener('click',e=>{
   }
   render();
 });
-document.addEventListener('input',e=>{if(['pfbuy','pfnow','pfmort'].includes(e.target.id)){const d=e.target.value.replace(/[^0-9]/g,'');e.target.value=d?fmt(+d):''}});
+document.addEventListener('input',e=>{if(['pfbuy','pfnow','pfmort','agbuy'].includes(e.target.id)){const d=e.target.value.replace(/[^0-9]/g,'');e.target.value=d?fmt(+d):''}});
 document.addEventListener('input',e=>{if(e.target.id==='pmname')S.pmf.name=e.target.value});
+document.addEventListener('input',e=>{if(e.target.id==='adon'&&S.af){const p=document.getElementById('gprev');if(p)p.textContent=gPrev({don:e.target.value,karat:S.af.karat})}});
 document.addEventListener('change',e=>{if(e.target.id==='fdate')S.form.date=e.target.value;if(e.target.id==='ffrom')S.flt.from=e.target.value;if(e.target.id==='fto')S.flt.to=e.target.value});
 document.addEventListener('input',e=>{ if(e.target.id==='aamt'){const d=e.target.value.replace(/[^0-9]/g,'');e.target.value=d?fmt(+d):'';S.af.amt=e.target.value} if(e.target.id==='aname')S.af.name=e.target.value; if(e.target.id==='mamt'){const d=e.target.value.replace(/[^0-9]/g,'');e.target.value=d?fmt(+d):''} if(e.target.id==='acname')S.acf.name=e.target.value; if(e.target.id==='acamt'){const d=e.target.value.replace(/[^0-9]/g,'');e.target.value=d?fmt(+d):'';S.acf.amt=e.target.value} if(e.target.id==='memo')S.form.memo=e.target.value; if(e.target.id==='amt'){const d=e.target.value.replace(/[^0-9]/g,'');e.target.value=d?fmt(+d):'';S.form.amt=e.target.value} });
 /* ===== 가족 공유 동기화 (artifact db) — 연결되지 않으면 이 기기에서만 동작 ===== */
