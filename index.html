@@ -569,6 +569,8 @@ function More(){
    <section style="margin-top:18px"><h2 class="t" style="margin-bottom:4px">가족 공유</h2><p class="sub" style="margin-bottom:6px">${SYNC==='on'?'연결됨 · 거래, 자산, 카드·통장은 함께 쓰는 사람에게 바로 반영돼요.':SYNC==='err'?'동기화에 문제가 있어요. 잠시 뒤 자동으로 다시 시도해요.':'이 기기에만 저장 중이에요. (공유 저장소에 연결되지 않았어요)'}</p><p class="sub">화면 모드와 홈 구성은 각자 기기에 따로 저장돼요.</p>${window.GK&&window.GK.code?`<div class="row" style="margin-top:10px"><span class="sub">초대 코드${window.GK.role==='A'?' (배우자에게 알려주세요)':''}</span><b class="num">${window.GK.code}</b></div>`:''}${window.GK?`<button class="opt" style="margin-top:10px" data-a="logout"><span><b style="display:block;font-size:15px">로그아웃</b></span><span aria-hidden="true">›</span></button>`:''}</section>
    <section style="margin-top:18px"><h2 class="t" style="margin-bottom:4px">카드·통장</h2><p class="sub" style="margin-bottom:10px">거래 내역에 표시할 카드와 통장을 등록해요. 번호는 저장하지 않아요.</p>
    <button class="opt" data-a="openpm"><span><b style="display:block;font-size:15px">카드·통장 관리</b><span class="sub">${PM.length}개 등록됨 · ${PM.slice(0,3).map(x=>x.n).join(', ')}${PM.length>3?' 외':''}</span></span><span aria-hidden="true">›</span></button></section>
+   <section style="margin-top:18px"><h2 class="t" style="margin-bottom:4px">내역 가져오기</h2><p class="sub" style="margin-bottom:10px">카드사·은행에서 내려받은 엑셀·CSV 파일을 올리면 가계부 거래로 한꺼번에 넣어요.</p>
+   <button class="opt" data-a="openimp"><span><b style="display:block;font-size:15px">파일에서 내역 가져오기</b><span class="sub">회사마다 다른 형식도 자동 인식 · 2026년 내역</span></span><span aria-hidden="true">›</span></button></section>
    <section style="margin-top:18px"><h2 class="t" style="margin-bottom:4px">데이터 관리</h2><p class="sub" style="margin-bottom:10px">처음 쓰기 전에 샘플 데이터를 지울 수 있어요. 가족 모두에게 적용되고 되돌릴 수 없어요.</p>
    <button class="opt" data-a="wipe" style="border-color:var(--neg)"><span><b style="display:block;font-size:15px;color:var(--neg)">데이터 전부 지우기</b><span class="sub">거래·자산·부채·샘플 숫자 삭제 (카드·통장 목록은 유지)</span></span><span aria-hidden="true">›</span></button></section>
    <section style="margin-top:18px"><h2 class="t" style="margin-bottom:4px">의견 보내기</h2><p class="sub" style="margin-bottom:10px">불편한 점이나 바라는 기능을 메일로 보내 주세요.</p>
@@ -797,7 +799,7 @@ function render(){
   const keepScroll=app.querySelector('.scroll')?.scrollTop||0; const keepSheet=app.querySelector('.sheet')?.scrollTop||0;
   app.innerHTML=body+`<nav class="nav" aria-label="주요 메뉴">${nav.map(([k,n,i])=>`<button class="nv ${S.tab===k?'on':''}" data-a="tab" data-v="${k}" ${S.tab===k?'aria-current="page"':''}>${svgI(i)}<span>${n}</span></button>`).join('')}</nav>`
    +((S.tab==='ledger')?`<button class="fab" data-a="opensheet" aria-label="거래 입력"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>`:'')
-   +(S.sheet?Sheet():'')+(S.sheet&&S.pick.open?Picker():'')+(S.addStock?StockSheet():'')+(S.acctSheet?AcctSheet():'')+(S.mortSheet?MortSheet():'')+(S.txOpen?TxSheet():'')+(S.propSheet?PropSheet():'')+(S.trSheet?TradeSheet():'')+(S.coinSheet?CoinSheet():'')+(S.tabSheet?TabSheet():'')+(S.homeSheet?HomeSheet():'')+(S.flt.open?FilterSheet():'')+(S.pmSheet?PmSheet():'')+(S.assetSheet?AssetSheet():'')+(S.toast?`<div class="toast" role="status">${S.toast}</div>`:'');
+   +(S.sheet?Sheet():'')+(S.sheet&&S.pick.open?Picker():'')+(S.addStock?StockSheet():'')+(S.acctSheet?AcctSheet():'')+(S.mortSheet?MortSheet():'')+(S.txOpen?TxSheet():'')+(S.propSheet?PropSheet():'')+(S.trSheet?TradeSheet():'')+(S.coinSheet?CoinSheet():'')+(S.tabSheet?TabSheet():'')+(S.homeSheet?HomeSheet():'')+(S.flt.open?FilterSheet():'')+(S.pmSheet?PmSheet():'')+(S.imp&&S.imp.open?ImpSheet():'')+(S.assetSheet?AssetSheet():'')+(S.toast?`<div class="toast" role="status">${S.toast}</div>`:'');
   const sc=app.querySelector('.scroll'); if(sc)sc.scrollTop=(S.setY!==undefined?S.setY:keepScroll); S.setY=undefined;
   const sh=app.querySelector('.sheet'); if(sh){sh.scrollTop=keepSheet; if(S.sheetSeen)sh.classList.add('noanim'); S.sheetSeen=true;} else S.sheetSeen=false;
   $('#newcat')?.focus();
@@ -876,6 +878,21 @@ document.addEventListener('click',e=>{
   else if(a==='spick'){sfCap();const r=(S.stockForm.res||[])[+v];if(!r)return;
     S.stockForm.sel={sym:r.sym,name:shortNm(r.name),ex:r.ex,type:r.type,tk:r.sym.replace(/\.(KS|KQ)$/,''),us:!/\.(KS|KQ)$/.test(r.sym)};
     (async()=>{try{await refreshQuotes(false,[r.sym])}catch(e){}render()})()}
+  else if(a==='openimp'){S.imp={open:true,step:0,kind:'자동',owner:['나','배우자'].includes(S.owner)?S.owner:'나',pay:''}}
+  else if(a==='closeimp'){S.imp=null}
+  else if(a==='impback'){const o=S.imp.owner;S.imp={open:true,step:0,kind:'자동',owner:o,pay:''}}
+  else if(a==='impkind'){S.imp.kind=v;impBuild()}
+  else if(a==='impown'){S.imp.owner=v}
+  else if(a==='impmap'){S.imp.showmap=!S.imp.showmap}
+  else if(a==='imppaste'){const t=($('#imptxt')||{}).value||'';if(!t.trim()){toast('붙여넣을 내용이 없어요.');return}S.imp.err='';impStart(impCSV(t),'');if(S.imp.err)toast(S.imp.err)}
+  else if(a==='impall'){S.imp.items.forEach(x=>{x.on=v==='on'});render();return}
+  else if(a==='impgo'){const I=S.imp,sel=(I.items||[]).filter(x=>x.on);
+    if(!sel.length){toast('가져올 내역을 골라 주세요.');return}
+    let pay=I.pay;if(pay==='__new'){const nn=(($('#impnew')||{}).value||'').trim();if(!nn){toast('새 결제수단 이름을 입력해 주세요.');return}pay=nn;if(!PM.find(x=>x.n===nn)){PM.push({n:nn,t:I.kindUsed==='카드'?'신용카드':'통장'});savePM()}}
+    if(!pay){toast('결제수단을 골라 주세요.');return}
+    for(let i=sel.length-1;i>=0;i--){const x=sel[i];if(x.type==='이체'&&(!x.to||x.to===pay))continue;
+      TX.unshift({d:x.d,cat:x.sub?x.cat+' › '+x.sub:x.cat,memo:x.memo,own:I.owner,amt:x.type==='수입'?x.amt:-x.amt,type:x.type,added:x.type!=='이체',pay,...(x.type==='이체'?{to:x.to}:{})})}
+    S.month=Math.max(...sel.map(x=>x.m));S.imp=null;toast(`${sel.length}건을 가져왔어요.`);return}
   else if(a==='wipe'){
     if(!confirm('거래, 자산, 부채, 월별 샘플 숫자를 모두 지울까요?\n가족이 함께 쓰는 데이터라 두 분 화면에서 모두 사라지고, 되돌릴 수 없어요.'))return;
     if(!confirm('정말 전부 지울까요? (카드·통장 목록은 남겨둬요)'))return;
@@ -1017,7 +1034,7 @@ async function pushAll(){
     if(SYNC!=='on'){SYNC='on'}
   }catch(e){SYNC='err'}
 }
-const softRender=()=>{const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName))return;render()};
+const softRender=()=>{const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;if(S.imp&&S.imp.open)return;render()};
 function applyCfg(json){
   try{const o=JSON.parse(json),rp=(a,n)=>{a.length=0;a.push(...(n||[]))};
     const toRel=a=>(a||[]).map(x=>({...x,owner:o.v===2?rel(x.owner):rel(legacy(x.owner))}));
@@ -1053,6 +1070,182 @@ async function initSync(){
     },()=>{SYNC='err'});
   }catch(e){}
 }
+/* ===== 내역 가져오기 (카드·은행 파일) ===== */
+const impEsc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function impDecode(buf){const u=new Uint8Array(buf);
+  if(u[0]===0xFF&&u[1]===0xFE)return new TextDecoder('utf-16le').decode(u).replace(/^﻿/,'');
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(u).replace(/^﻿/,'')}catch(e){return new TextDecoder('euc-kr').decode(u)}}
+function impCSV(t){const first=t.split(/\r?\n/).slice(0,10).join('\n');const cnt=c=>first.split(c).length-1;let dl=',';[['\t'],[';'],['|']].forEach(([c])=>{if(cnt(c)>cnt(dl))dl=c});
+  const rows=[];let r=[],f='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;
+    else if(c===dl){r.push(f);f=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);f='';if(r.some(x=>x.trim()))rows.push(r);r=[]}
+    else f+=c}
+  r.push(f);if(r.some(x=>x.trim()))rows.push(r);return rows}
+let XLSX_P=null;
+function impXlsx(){if(window.XLSX)return Promise.resolve();if(XLSX_P)return XLSX_P;
+  XLSX_P=new Promise((ok,no)=>{const s=document.createElement('script');s.src=window.GK_XLSX_URL||'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>ok();s.onerror=()=>{XLSX_P=null;no(new Error('XLSX'))};document.head.appendChild(s)});return XLSX_P}
+function impSheets(wb){let best=[];wb.SheetNames.forEach(n=>{const rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:'',dateNF:'yyyy-mm-dd'});if(rows.length>best.length)best=rows});return best.map(r=>r.map(x=>String(x==null?'':x)))}
+function pDate(v){const s=String(v==null?'':v).trim();if(!s)return null;let m,o=null;
+  if(m=s.match(/(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/))o={y:+m[1],m:+m[2],d:+m[3]};
+  else if(m=s.match(/^(\d{4})(\d{2})(\d{2})(?!\d)/))o={y:+m[1],m:+m[2],d:+m[3]};
+  else if(m=s.match(/^(\d{2})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{1,2})(?!\d)/))o={y:2000+ +m[1],m:+m[2],d:+m[3]};
+  else if(m=s.match(/^(\d{1,2})\s*[./-]\s*(\d{1,2})(?![\d])/))o={y:2026,m:+m[1],d:+m[2]};
+  else if(/^\d{5}(\.\d+)?$/.test(s)){const n=+s;if(n>30000&&n<80000){const dt=new Date(Math.round((n-25569)*86400000));o={y:dt.getUTCFullYear(),m:dt.getUTCMonth()+1,d:dt.getUTCDate()}}}
+  if(!o||o.m<1||o.m>12||o.d<1||o.d>31)return null;return o}
+function pAmt(v){const s=String(v==null?'':v).trim();if(!s||!/\d/.test(s))return null;const neg=/^\(.*\)$/.test(s)||/[-−△▲]/.test(s);const n=parseFloat(s.replace(/[^0-9.]/g,''));if(isNaN(n))return null;return neg?-n:n}
+const IMPT={date:/이용일|승인일|거래일|사용일|일시|일자|날짜|date/i,memo:/가맹점|이용처|이용하신|사용처|상호|거래처|적요|거래내용|내용|받는분|보낸분|기재|메모|내역|거래기록/,out:/^(?!.*입출금).*(출금|지출|찾으신|지급)/,in:/^(?!.*입출금).*(입금|맡기신|수입)/,type:/^(?!.*(카드|회원)).*(구분|입출금|취소|상태)/,amt:/이용금액|승인금액|사용금액|거래금액|결제금액|금액|amount/i};
+const IMPBAD=/잔액|잔고|한도|수수료|포인트|적립|할부|누적|예정/;
+function impDetect(rows){
+  let best=-1,bs=0;
+  for(let i=0;i<Math.min(rows.length,40);i++){const r=rows[i].map(x=>String(x||'').trim());let sc=0;['date','memo','out','in','amt'].forEach(k=>{if(r.some(c=>c&&!IMPBAD.test(c)&&IMPT[k].test(c)))sc++});if(sc>bs){bs=sc;best=i}}
+  const map={date:-1,memo:-1,amt:-1,out:-1,in:-1,type:-1,memo2:-1};let hdr=-1;
+  if(bs>=2){hdr=best;const h=rows[hdr].map(x=>String(x||'').trim());const used=new Set();
+    const pick=(k,re)=>{const j=h.findIndex((c,ix)=>!used.has(ix)&&c&&!IMPBAD.test(c)&&(re||IMPT[k]).test(c));if(j>=0){used.add(j);map[k]=j}return j};
+    if(pick('date',/이용일|승인일|거래일|사용일/)<0){const j=h.findIndex((c,ix)=>c&&IMPT.date.test(c)&&!/결제|청구|예정/.test(c));if(j>=0){used.add(j);map.date=j}else pick('date')}
+    pick('out');pick('in');pick('type');if(pick('memo',/가맹점|이용처|이용하신|사용처|상호|거래처|거래내용|내용|받는분|보낸분/)<0)pick('memo');
+    const j2=h.findIndex((c,ix)=>!used.has(ix)&&c&&/적요|기재|메모|내역/.test(c));map.memo2=j2;
+    if(map.out<0&&map.in<0)pick('amt')}
+  else{
+    const S2=rows.slice(0,30),nc=Math.max(...S2.map(r=>r.length),0);const st=[];
+    for(let c=0;c<nc;c++){let dt=0,nm=0,len=0,n=0;S2.forEach(r=>{const v=String(r[c]==null?'':r[c]).trim();if(!v)return;n++;if(pDate(v)&&/[-./]|^\d{8}/.test(v))dt++;else if(pAmt(v)!=null&&/^[-\d,.()원\s−]+$/.test(v))nm++;len+=v.length});st.push({c,dt,nm,avg:n?len/n:0})}
+    const d=st.slice().sort((a,b)=>b.dt-a.dt)[0];if(d&&d.dt>=2)map.date=d.c;
+    const a=st.filter(x=>x.c!==map.date).sort((x,y)=>y.nm-x.nm||y.c-x.c)[0];if(a&&a.nm>=2)map.amt=a.c;
+    const m=st.filter(x=>x.c!==map.date&&x.c!==map.amt&&x.nm<x.avg).sort((x,y)=>y.avg-x.avg)[0];if(m)map.memo=m.c}
+  const ncol=Math.max(...rows.slice(0,60).map(r=>r.length),0);
+  const heads=[...Array(ncol)].map((_,i)=>(hdr>=0&&String(rows[hdr][i]||'').trim())||('열 '+(i+1)));
+  return {hdr,map,heads}}
+const IMPR=[
+ [/배달의민족|우아한|요기요|쿠팡이츠|배민/,'지출','식비','배달'],
+ [/스타벅스|카페|커피|이디야|메가|투썸|빽다방|컴포즈|베이커리|파리바게|뚜레쥬르|던킨|아이스크림|디저트/,'지출','식비','카페·간식'],
+ [/이마트|홈플러스|롯데마트|코스트코|하나로|농협|마트|GS25|CU|세븐일레븐|이마트24|편의점|슈퍼|정육|청과/i,'지출','식비','장보기'],
+ [/식당|음식|치킨|피자|맥도날드|버거|한식|고기|국밥|분식|김밥|족발|횟집|초밥|파스타|레스토랑|롯데리아|맘스터치|bbq|bhc/i,'지출','식비','외식'],
+ [/카카오T|택시|타다/i,'지출','교통·차량','택시'],
+ [/주유|SK에너지|GS칼텍스|현대오일|S-?OIL|에쓰오일|충전소|주차|하이패스|도로공사|통행/i,'지출','교통·차량','차량유지/유류'],
+ [/티머니|코레일|SRT|지하철|버스|KTX|철도|교통카드/i,'지출','교통·차량','대중교통'],
+ [/SKT|SK텔레콤|KT|LG U|LGU|엘지유플러스|통신|알뜰폰|모바일/i,'지출','주거·통신','통신비'],
+ [/한국전력|한전|전기요금|수도|도시가스|가스공사|관리비|난방/,'지출','주거·통신','공과금'],
+ [/넷플릭스|netflix|유튜브|youtube|디즈니|티빙|웨이브|왓챠|스포티파이|쿠팡플레이/i,'지출','구독료','영상'],
+ [/anthropic|openai|chatgpt|claude|클로드|cursor|midjourney/i,'지출','구독료','AI'],
+ [/google|구글|icloud|애플|apple|dropbox|드롭박스|microsoft|MS 365/i,'지출','구독료','클라우드'],
+ [/약국|팜/,'지출','의료·건강','약국'],
+ [/병원|의원|치과|한의원|내과|외과|피부과|안과|이비인후과|소아과/,'지출','의료·건강','병원'],
+ [/헬스|피트니스|요가|필라테스|수영장|체육/,'지출','의료·건강','운동'],
+ [/보험|화재|생명|손해/,'지출','보험','개인보험'],
+ [/어린이집|유치원|학원|키즈|교육|학습|문구/,'지출','육아','어린이집·교육'],
+ [/올리브영|미용|헤어|네일|화장품|이니스프리|다이소/,'지출','쇼핑','미용'],
+ [/무신사|유니클로|자라|의류|패션|H&M|지그재그|에이블리/i,'지출','쇼핑','의류'],
+ [/쿠팡|coupang|11번가|G마켓|옥션|SSG|위메프|티몬|네이버페이|컬리|네이버/i,'지출','생필품','생활용품'],
+ [/항공|호텔|여행|숙박|에어비앤비|야놀자|여기어때|트립|리조트/,'지출','여행·여가','여행'],
+ [/영화|CGV|메가박스|롯데시네마|공연|노래방|PC방|서점|교보|예스24|알라딘/i,'지출','여행·여가','취미'],
+ [/급여|월급|salary/i,'수입','근로','월급'],
+ [/상여|보너스/,'수입','근로','상여금'],
+ [/배당/,'수입','금융','배당금'],
+ [/이자/,'수입','금융','이자수입'],
+ [/국세|지방세|세금|과태료|범칙금|주민세|재산세/,'지출','세금·기타','세금·과태료'],
+ [/경조|축의|조의|부조/,'지출','경조사비','축의금']];
+const impNorm=s=>String(s||'').toLowerCase().replace(/[0-9\s()\[\]*_\-\/·.,]/g,'').slice(0,12);
+function impRules(){try{return JSON.parse(localStorage.getItem('gk-imprules')||'{}')}catch(e){return {}}}
+function impGuess(memo,tp){
+  const lr=impRules()[impNorm(memo)];if(lr){const [t,c,s]=lr.split('|');if(CAT[t]&&CAT[t][c])return {type:t,cat:c,sub:s}}
+  for(const [re,t,c,s] of IMPR){if(t===tp&&re.test(memo)&&CAT[t]&&CAT[t][c])return {type:t,cat:c,sub:s}}
+  if(tp==='수입')return {type:'수입',cat:'기타',sub:'기타'};
+  return {type:'지출',cat:'세금·기타',sub:'기타'}}
+function impBuild(){const I=S.imp;if(!I||!I.rows)return;const R=I.rows,M=I.map;
+  const cell=(r,i)=>i>=0&&i<r.length?String(r[i]==null?'':r[i]).trim():'';
+  const data=R.slice(I.hdr+1);
+  let kind=I.kind;
+  const hasType=M.type>=0&&data.some(r=>/입금|출금/.test(cell(r,M.type)));
+  const hasNeg=M.amt>=0&&data.some(r=>{const a=pAmt(cell(r,M.amt));return a!=null&&a<0});
+  const sign=hasType||hasNeg;
+  if(kind==='자동'){const hs=(I.heads||[]).join(' ');const nn=data.filter(r=>{const a=pAmt(cell(r,M.amt));return a!=null}).length||1;const negs=data.filter(r=>{const a=pAmt(cell(r,M.amt));return a!=null&&a<0}).length;
+    kind=(M.out>=0||M.in>=0||hasType)?'통장':/가맹점|이용금액|이용하신|승인/.test(hs)?'카드':/잔액|적요|출금|입금/.test(hs)?'통장':(negs/nn>=0.25?'통장':'카드')}
+  I.kindUsed=kind;
+  const ex={};TX.forEach(t=>{const k=t.d+'|'+Math.abs(t.amt);ex[k]=(ex[k]||0)+1});
+  const seen={};const items=[];const sk={year:0,nodate:0,noamt:0};
+  const cards=PM.filter(x=>x.t==='신용카드');
+  data.forEach(r=>{
+    const dt=pDate(cell(r,M.date));
+    if(!dt){if(r.some(x=>/\d/.test(String(x))))sk.nodate++;return}
+    if(dt.y!==2026){sk.year++;return}
+    let memo=cell(r,M.memo).replace(/\s+/g,' ');
+    if(M.memo<0)memo='';
+    if(!memo&&M.memo2>=0)memo=cell(r,M.memo2).replace(/\s+/g,' ');
+    let tp='',amt=0,note='',on=true;
+    const o=M.out>=0?pAmt(cell(r,M.out)):null,i2=M.in>=0?pAmt(cell(r,M.in)):null;
+    if(o||i2){if(o){tp='지출';amt=Math.abs(o)}else{tp='수입';amt=Math.abs(i2)}}
+    else if(M.amt>=0){const a=pAmt(cell(r,M.amt));if(a==null||a===0){sk.noamt++;return}
+      const t=cell(r,M.type);amt=Math.abs(a);
+      if(kind==='카드'){if(a<0||/취소|환불|반품/.test(t)){tp='취소'}else tp='지출'}
+      else{if(/입금|수입/.test(t)&&!/출금/.test(t))tp='수입';else if(/출금|지출/.test(t))tp='지출';else tp=a<0?'지출':(sign?'수입':'지출')}}
+    else{sk.noamt++;return}
+    if(!amt){sk.noamt++;return}
+    let type=tp,cat,sub,to='';
+    if(tp==='취소'){type='수입';cat='기타';sub='기타';note='취소·환불';on=false;memo='[취소] '+memo}
+    else{
+      if(kind==='통장'&&tp==='지출'&&/카드/.test(memo)&&!/수수료|연회비/.test(memo)){
+        const f=cards.find(c=>{const s=c.n.replace(/카드|체크|통장|뱅크/g,'');return s.length>=2&&memo.includes(s)});
+        if(f){type='이체';cat='이체';sub='카드대금 결제';to=f.n}else{note='카드값이면 이중 집계돼요';on=false}}
+      if(type!=='이체'){const g=impGuess(memo,tp);type=g.type;cat=g.cat;sub=g.sub}}
+    const mm=('0'+dt.m).slice(-2)+'.'+('0'+dt.d).slice(-2);
+    const key=mm+'|'+amt;seen[key]=(seen[key]||0)+1;
+    if((ex[key]||0)>=seen[key]){on=false;note=(note?note+' · ':'')+'이미 있는 내역일 수 있어요'}
+    items.push({k:items.length,d:mm,m:dt.m,memo:memo||'(내용 없음)',amt,type,cat,sub,to,on,note})});
+  I.items=items;I.sk=sk}
+function impOpts(sel){const g=[];Object.keys(CAT).forEach(t=>{const o=[];Object.keys(CAT[t]).forEach(c=>(CAT[t][c].length?CAT[t][c]:['']).forEach(s=>{const v=t+'|'+c+'|'+s;o.push(`<option value="${impEsc(v)}"${v===sel?' selected':''}>${impEsc(s?c+' › '+s:c)}</option>`)}));g.push(`<optgroup label="${t}">${o.join('')}</optgroup>`)});return g.join('')}
+async function impLoadFile(f){const I=S.imp;if(!I)return;I.loading=true;I.err='';render();
+  try{const buf=await f.arrayBuffer();const u=new Uint8Array(buf.slice(0,4));let rows;
+    if((u[0]===0x50&&u[1]===0x4B)||(u[0]===0xD0&&u[1]===0xCF)){await impXlsx();rows=impSheets(XLSX.read(buf,{type:'array',cellDates:true,dateNF:'yyyy-mm-dd'}))}
+    else{const t=impDecode(buf);if(/^\s*<(\?xml|html|!doctype|table)/i.test(t)){await impXlsx();rows=impSheets(XLSX.read(t,{type:'string',cellDates:true,dateNF:'yyyy-mm-dd'}))}else if(/^%PDF/.test(t)){throw new Error('PDF')}else rows=impCSV(t)}
+    impStart(rows,f.name||'')
+  }catch(e){I.loading=false;I.err=e.message==='XLSX'?'엑셀을 읽는 도구를 불러오지 못했어요. 인터넷 연결을 확인하거나, 엑셀에서 ‘CSV로 저장’한 파일을 올려 주세요.':e.message==='PDF'?'PDF는 읽을 수 없어요. 엑셀이나 CSV로 내려받아 올려 주세요.':'파일을 읽지 못했어요. 엑셀·CSV 파일인지 확인해 주세요.'}
+  render()}
+function impStart(rows,name){const I=S.imp;
+  rows=rows.filter(r=>r.some(x=>String(x).trim()));
+  if(rows.length<2){I.loading=false;I.err='읽을 수 있는 내용이 없어요.';return}
+  const d=impDetect(rows);I.rows=rows;I.hdr=d.hdr;I.map=d.map;I.heads=d.heads;I.name=name;I.loading=false;I.step=1;I.kind='자동';
+  const hay=(name+' '+rows.slice(0,Math.max(d.hdr+1,0)).map(r=>r.join(' ')).join(' '));
+  const g=PM.find(x=>{const s=x.n.replace(/카드|체크|통장|뱅크|은행/g,'');return s.length>=2&&hay.includes(s)});I.pay=g?g.n:'';
+  I.showmap=!(d.map.date>=0&&(d.map.amt>=0||d.map.out>=0||d.map.in>=0));
+  impBuild()}
+function ImpSheet(){const I=S.imp;
+  const head=`<div class="row"><h2 class="t" style="font-size:18px">내역 가져오기</h2><button class="icb" data-a="closeimp" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+  let body='';
+  if(I.step!==1){
+    body=`<p class="sub">카드사·은행 앱에서 내려받은 내역 파일(엑셀, CSV)을 올려 주세요. 회사마다 다른 형식도 열 이름을 보고 자동으로 맞춰요.</p>
+    <label class="btn" style="display:block;text-align:center;cursor:pointer">${I.loading?'읽는 중…':'파일 선택'}<input id="impf" type="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.htm,.html" style="display:none"></label>
+    ${I.err?`<p class="sub" style="color:var(--neg)">${impEsc(I.err)}</p>`:''}
+    <div class="field"><label for="imptxt">또는 표를 복사해서 붙여넣기</label><textarea id="imptxt" class="inp" rows="4" style="height:auto" placeholder="엑셀이나 웹 화면의 내역 표를 복사해서 붙여넣어요"></textarea></div>
+    <button class="btn" style="background:var(--card);color:var(--fg);border:1px solid var(--line)" data-a="imppaste">붙여넣은 내용 불러오기</button>
+    <p class="sub">파일은 서버로 올라가지 않고 이 기기에서만 읽어요. 저장되는 건 고른 내역의 날짜·내용·금액뿐이고, 카드·계좌번호 열은 쓰지 않아요. 2026년 내역만 가져올 수 있어요.</p>`}
+  else{
+    const items=I.items||[],n=items.filter(x=>x.on).length,sk=I.sk||{};
+    const names=PM.map(x=>x.n);
+    const mapSel=(f,lab)=>`<label class="sub" style="display:flex;justify-content:space-between;align-items:center;gap:8px">${lab}<select class="inp impmap" data-f="${f}" style="width:62%;height:34px;font-size:13px"><option value="-1">사용 안 함</option>${I.heads.map((h,i)=>`<option value="${i}"${I.map[f]===i?' selected':''}>${impEsc(h)}</option>`).join('')}</select></label>`;
+    body=`<p class="sub" style="word-break:break-all">${impEsc(I.name||'붙여넣은 내용')} · ${items.length}건 인식${I.kindUsed?' · '+I.kindUsed+' 내역':''}</p>
+    <div class="field"><label>내역 종류</label>${seg(['자동','카드','통장'],I.kind,'impkind')}</div>
+    <div class="field"><label for="imppay">결제수단 (이 파일의 카드·통장)</label><select id="imppay" class="inp"><option value="">선택해 주세요</option>${names.map(x=>`<option value="${impEsc(x)}"${I.pay===x?' selected':''}>${impEsc(x)}</option>`).join('')}<option value="__new"${I.pay==='__new'?' selected':''}>＋ 새로 추가</option></select>${I.pay==='__new'?`<input id="impnew" class="inp" style="margin-top:8px" placeholder="예: 삼성카드, 토스뱅크" value="${impEsc(I.newPay||'')}">`:''}</div>
+    <div class="field"><label>소유자</label>${seg(['나','배우자','공동'],I.owner,'impown')}</div>
+    <button class="link" data-a="impmap" style="text-align:left">${I.showmap?'열 지정 닫기':'열이 잘못 읽혔나요? 열 직접 지정'}</button>
+    ${I.showmap?`<div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">${mapSel('date','날짜')}${mapSel('memo','내용·가맹점')}${mapSel('amt','금액')}${mapSel('out','출금')}${mapSel('in','입금')}${mapSel('type','구분')}<p class="sub">출금·입금 열이 따로 있으면 ‘금액’은 사용 안 함으로 두세요.</p></div>`:''}
+    ${(sk.year||sk.nodate||sk.noamt)?`<p class="sub">제외됨: ${[sk.year?'2026년이 아닌 내역 '+sk.year+'건':'',sk.nodate?'날짜를 읽지 못한 줄 '+sk.nodate+'건':'',sk.noamt?'금액이 없는 줄 '+sk.noamt+'건':''].filter(Boolean).join(', ')}</p>`:''}
+    ${items.length?`<div class="row"><b id="impcnt" style="font-size:14px">${n}건 선택됨</b><span><button class="link" data-a="impall" data-v="on">전체 선택</button> · <button class="link" data-a="impall" data-v="off">전체 해제</button></span></div>
+    <div id="implist">${items.map(x=>`<div class="it" style="gap:10px;align-items:flex-start;padding:10px 0"><input type="checkbox" class="impck" data-k="${x.k}" ${x.on?'checked':''} aria-label="가져오기" style="margin-top:3px;width:20px;height:20px;flex:none"><div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:8px"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px">${impEsc(x.memo)}</b><span class="num" style="flex:none">${x.type==='수입'?'+':'-'}${fmt(x.amt)}</span></div><div class="sub" style="font-size:12px">${x.d}${x.note?' · '+impEsc(x.note):''}</div><select class="inp impcat" data-k="${x.k}" style="margin-top:4px;height:34px;font-size:13px">${impOpts(x.type+'|'+x.cat+'|'+x.sub)}</select></div></div>`).join('')}</div>`:`<p class="sub">가져올 내역을 찾지 못했어요. 위의 ‘열 직접 지정’에서 날짜와 금액 열을 골라 주세요.</p>`}
+    <div style="display:flex;gap:8px;position:sticky;bottom:-16px;background:var(--app);padding:10px 0 4px"><button class="btn" style="background:var(--card);color:var(--fg);border:1px solid var(--line);flex:1" data-a="impback">다른 파일</button><button id="impgo" class="btn" style="flex:2" data-a="impgo">${n}건 가져오기</button></div>`}
+  return `<div class="sheet-bg" data-a="closeimp"><div class="sheet" role="dialog" aria-label="내역 가져오기" data-stop="1">${head}${body}</div></div>`}
+function impCount(){const I=S.imp;if(!I)return;const n=(I.items||[]).filter(x=>x.on).length;const a=document.getElementById('impcnt'),b=document.getElementById('impgo');if(a)a.textContent=n+'건 선택됨';if(b)b.textContent=n+'건 가져오기'}
+document.addEventListener('change',e=>{const I=S.imp;if(!I||!I.open)return;const t=e.target;
+  if(t.id==='impf'){const f=t.files&&t.files[0];if(f)impLoadFile(f)}
+  else if(t.id==='imppay'){const nw=t.value==='__new'||I.pay==='__new';I.pay=t.value;if(nw)render()}
+  else if(t.id==='impnew'){I.newPay=t.value}
+  else if(t.classList.contains('impck')){const x=I.items[+t.dataset.k];if(x){x.on=t.checked;impCount()}}
+  else if(t.classList.contains('impcat')){const x=I.items[+t.dataset.k];if(!x)return;const [ty,c,s]=t.value.split('|');x.type=ty;x.cat=c;x.sub=s||'';
+    if(ty==='이체'&&!x.to){const o=PM.find(p=>p.t==='신용카드'&&p.n!==I.pay)||PM.find(p=>p.n!==I.pay);x.to=o?o.n:''}
+    try{const r=impRules();r[impNorm(x.memo)]=t.value;localStorage.setItem('gk-imprules',JSON.stringify(r))}catch(er){}}
+  else if(t.classList.contains('impmap')){I.map[t.dataset.f]=+t.value;impBuild();render()}});
+
 initSync();
 
 render();
