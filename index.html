@@ -1105,8 +1105,8 @@ document.addEventListener('click',e=>{
       if(!(d>0)){toast('무게(돈)를 입력해 주세요.');return}
       const nm=($('#aname').value||'').trim()||'금';
       ITEMS.push({kind:'금',name:nm,owner:f.owner,don:d,karat:k,gbuy:gs===''?Math.round(d*gpDon(k)):gb,g0:gs!==''&&gb===0,amt:Math.round(d*gpDon(k)/10000)});S.assetSheet=false;toast(`${f.owner} · ${nm} ${d}돈을 추가했어요.`);return}
-    const n=parseInt(($('#aamt').value||'').replace(/[^0-9]/g,''),10);
-    if(!n){S.af.name=$('#aname').value;toast('금액을 입력해 주세요.');return}
+    const n=parseInt(($('#aamt').value||'').replace(/[^0-9]/g,''),10)||0;
+    if(!n&&!f.em){S.af.name=$('#aname').value;toast('금액을 입력해 주세요.');return}
     const name=f.em?'비상금':($('#aname').value||'').trim()||f.kind;
     ITEMS.push({kind:KINDS[f.kind],name,owner:f.owner,amt:n/10000});S.assetSheet=false;toast(`${f.owner} · ${name} ${fmt(n)}원을 추가했어요.`);return;
   }
