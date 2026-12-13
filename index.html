@@ -809,7 +809,7 @@ function StockSheet(){const s=S.stockForm,sel=s.sel;
   const cur=sel?(QT[sel.sym]?QT[sel.sym].p:null):null;
   return `<div class="sheet-bg" data-a="closestock"><div class="sheet" role="dialog" aria-label="종목 추가" data-stop="1">
   <div class="row"><h2 class="t" style="font-size:18px">종목 추가</h2><button class="icb" data-a="closestock" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  ${s.kind?(()=>{const ac=ITEMS.map((x,i)=>[x,i]).filter(([x])=>x.kind===s.kind);return `<div class="field"><label>넣을 계좌 · ${KL(s.kind)}</label>${ac.length?`<div class="chips">${ac.map(([x,i])=>`<button class="chip ${s.acct===i?'on':''}" data-a="pickacct" data-v="${i}">${x.name} · ${x.owner}</button>`).join('')}</div>`:`<p class="sub">${KL(s.kind)} 계좌가 아직 없어요. 먼저 계좌를 추가해 주세요.</p>`}</div>`})():''}
+  ${s.kind?(()=>{const ac=ITEMS.map((x,i)=>[x,i]).filter(([x])=>x.kind===s.kind);return `<div class="field"><label>넣을 계좌 · ${KL(s.kind)}</label>${ac.length?`<div class="chips">${ac.map(([x,i])=>`<button class="chip ${s.acct===i?'on':''}" data-a="pickacct" data-v="${i}">${x.name} · ${x.owner}</button>`).join('')}</div>`:`<p class="sub">${KL(s.kind)} 계좌가 아직 없어요. 먼저 계좌를 추가해 주세요.</p>`}</div><div class="field"><label>이 종목은</label>${seg(['이미 보유 중','이번에 매수'],s.buyNew?'이번에 매수':'이미 보유 중','sfbuy')}<p class="sub" style="margin-top:6px">${s.buyNew?'계좌의 예수금에서 매수금액만큼 빠져요.':'예수금은 그대로 두고, 이 종목만큼 계좌 총액이 늘어요.'}</p></div>`})():''}
   ${sel?`<div class="card" style="padding:12px 14px"><div class="row"><b>${sel.name}</b><button class="link" data-a="sreset">다시 검색</button></div><div class="sub">${sel.tk} · ${sel.ex||''}${sel.type==='ETF'?' · ETF':''}</div><div class="num" style="margin-top:4px">${cur!=null?'현재가 '+(sel.us?'$'+cur:fmt(cur)+'원'):'현재가 불러오는 중…'}</div></div>`
    :s.manual?`<div class="field"><label for="tk">티커 (미국은 QQQ, 국내는 6자리 숫자)</label><input id="tk" class="inp" placeholder="예: QQQ, 005930" value="${s.tk||''}"></div><div class="field"><label for="snm">종목 이름</label><input id="snm" class="inp" placeholder="예: 인베스코 QQQ" value="${s.nm||''}"></div><button class="link" data-a="smanual">검색으로 찾기</button>`
    :`<div class="field"><label for="sq">종목 검색 (이름 · 티커 · ETF)</label><div style="display:flex;gap:8px"><input id="sq" class="inp" style="flex:1" placeholder="예: 삼성전자, 애플, QQQ, KODEX 200" value="${s.q||''}"><button class="btn sm" style="width:72px" data-a="ssearch">${s.loading?'…':'검색'}</button></div></div>
@@ -1187,6 +1187,7 @@ document.addEventListener('click',e=>{
   else if(a==='addstock'){S.addStock=true;S.stockForm={q:'',res:null,sel:null,manual:false,tk:'',nm:'',px:'',qty:'',owner:['나','배우자'].includes(S.owner)?S.owner:'나'}}
   else if(a==='addpos'){const ix=ITEMS.findIndex(x=>x.kind===b.dataset.k&&(S.owner==='합산'||x.owner===S.owner));S.addStock=true;S.sheetSeen=false;S.stockForm={q:'',res:null,sel:null,manual:false,tk:'',nm:'',px:'',qty:'',kind:b.dataset.k,acct:ix<0?null:ix}}
   else if(a==='pickacct'){sfCap();S.stockForm.acct=+v}
+  else if(a==='sfbuy'){sfCap();S.stockForm.buyNew=v==='이번에 매수'}
   else if(a==='addacct'){const k=b.dataset.k,n=ITEMS.filter(x=>x.kind===k).length;S.acctSheet=true;S.sheetSeen=false;S.acf={kind:k,type:k==='IRP'?'IRP':'',owner:['나','배우자'].includes(S.owner)?S.owner:'나',name:`${k==='IRP'?'IRP':k} ${n+1}`,amt:''}}
   else if(a==='closeacct')S.acctSheet=false;
   else if(a==='actype'){const nm=$('#acname').value;S.acf.amt=$('#acamt').value;S.acf.owner=S.acf.owner;const old=S.acf.type||'IRP';S.acf.name=(nm.startsWith(old+' ')?v+nm.slice(old.length):nm);S.acf.type=v}
@@ -1234,7 +1235,7 @@ document.addEventListener('click',e=>{
     const px=parseFloat(f.px),qty=parseFloat(f.qty);
     if(!(px>0)||!(qty>0)){toast('매입 단가와 수량을 입력해 주세요.');return}
     if(f.kind){if(f.acct==null){toast('넣을 계좌를 먼저 골라 주세요.');return}
-      const it=ITEMS[f.acct];it.pos=it.pos||[];const bv=qty*px*(e.us?FX:1);const short=Math.ceil(bv/10000-cashOf(it));if(short>0&&confirm(`이 계좌의 예수금이 ${fmt(Math.max(0,cashOf(it))*10000)}원이라 ${fmt(short*10000)}원 부족해요.\n부족한 만큼을 입금한 것으로 보고 계좌 잔액에 더할까요?\n(취소하면 잔액은 그대로 두고 추가해요)`))it.amt+=short;it.pos.push({...e,theme:f.theme||guessTheme(e.nm,e.tk),qty,buy:px,px,bv});
+      const it=ITEMS[f.acct];it.pos=it.pos||[];const bv=qty*px*(e.us?FX:1);const short=f.buyNew?Math.ceil(bv/10000-cashOf(it)):0;if(!f.buyNew)it.amt+=Math.round(bv/10000*10000)/10000;if(short>0&&confirm(`이 계좌의 예수금이 ${fmt(Math.max(0,cashOf(it))*10000)}원이라 ${fmt(short*10000)}원 부족해요.\n부족한 만큼을 입금한 것으로 보고 계좌 잔액에 더할까요?\n(취소하면 잔액은 그대로 두고 추가해요)`))it.amt+=short;it.pos.push({...e,theme:f.theme||guessTheme(e.nm,e.tk),qty,buy:px,px,bv});
       S.addStock=false;toast(`${it.name}에 ${e.nm}을(를) 추가했어요.`);refreshQuotes(false);return}
     HOLD.push({...e,theme:f.theme||guessTheme(e.nm,e.tk),qty,buy:px,px,owner:f.owner||'나'});S.addStock=false;toast(`${e.nm}을(를) 추가했어요.`);refreshQuotes(false);return;
   }
