@@ -712,13 +712,14 @@ const SAVK=['ISA','연금저축','IRP','예금','적금','현금'];
 const savAcct=s=>s?ITEMS.find(i=>i.kind===s.k&&i.name===s.n):null;
 function savApply(t,sign){if(t.type!=='저축·투자'||!t.sav)return;const it=savAcct(t.sav);if(it)it.amt=Math.round((it.amt+sign*Math.abs(t.amt)/10000)*10000)/10000}
 const savKey=i=>i.kind+'|'+i.name;
+const savVis=(i,ow)=>!ow||ow==='공동'||!i.owner||i.owner==='공동'||i.owner===ow;
 function savAuto(f){if(isMortCat(catLabel(f)))return '';const s=(f.sub||'')+' '+(f.cat||'');
   const kinds=/ISA/.test(s)?['ISA']:/연금저축/.test(s)?['연금저축']:/IRP|퇴직/.test(s)?['IRP']:/예적금|청약|비상금/.test(s)?['예금','적금','현금']:[];
-  const c=ITEMS.filter(i=>kinds.includes(i.kind));const pick=c.find(i=>i.owner===f.owner)||c[0];return pick?savKey(pick):''}
+  const c=ITEMS.filter(i=>kinds.includes(i.kind)&&savVis(i,f.owner));const pick=c.find(i=>i.owner===f.owner)||c[0];return pick?savKey(pick):''}
 const savSel=f=>f.sav!=null&&f.sav!==undefined?f.sav:savAuto(f);
 function savField(f){if(isMortCat(catLabel(f)))return '';
-  const l=ITEMS.filter(i=>SAVK.includes(i.kind)),cur=savSel(f);
-  return `<div class="field"><label>저축 계좌 (자산과 연동)</label>${l.length?`<div class="chips">${l.map(i=>`<button class="chip ${cur===savKey(i)?'on':''}" data-a="fsav" data-v="${savKey(i)}">${i.name}${i.owner?' · '+i.owner:''}</button>`).join('')}<button class="chip ${cur===''?'on':''}" data-a="fsav" data-v="">연동 안 함</button></div><p class="sub" style="margin-top:6px">고른 계좌의 잔액이 이 금액만큼 늘어요. 삭제하면 다시 줄어요.</p>`:'<p class="sub">자산 탭에서 ISA·연금저축·퇴직연금·예금·적금 계좌를 먼저 만들면 여기서 연동할 수 있어요.</p>'}</div>`}
+  const l=ITEMS.filter(i=>SAVK.includes(i.kind)&&savVis(i,f.owner)),cur=savSel(f);const grp=['공동','나','배우자'].map(o=>[o,l.filter(i=>(i.owner||'공동')===o)]).filter(g=>g[1].length);const chipS=i=>`<button class="chip ${cur===savKey(i)?'on':''}" data-a="fsav" data-v="${savKey(i)}">${i.name}</button>`;
+  return `<div class="field"><label>저축 계좌 (자산과 연동)</label>${l.length?`${grp.map(([o,a])=>`<div class="sub" style="margin:8px 0 4px;font-weight:700;color:var(--fg)">${o==='공동'?'공통':o}</div><div class="chips">${a.map(chipS).join('')}</div>`).join('')}<div class="chips" style="margin-top:8px"><button class="chip ${cur===''?'on':''}" data-a="fsav" data-v="">연동 안 함</button></div><p class="sub" style="margin-top:6px">고른 계좌의 잔액이 이 금액만큼 늘어요. 삭제하면 다시 줄어요.</p>`:'<p class="sub">자산 탭에서 ISA·연금저축·퇴직연금·예금·적금 계좌를 먼저 만들면 여기서 연동할 수 있어요.</p>'}</div>`}
 function openTx(id){const t=TX.find(x=>x.id===id);if(!t)return;const [c,s]=(t.cat||'').split(' › ');
   S.form={type:t.type,cat:c,sub:s||'',owner:t.own,pay:t.pay||'',to:t.to||'',date:ty(t)+'-'+t.d.replace('.','-'),amt:fmt(Math.abs(t.amt)),memo:t.memo||'',inst:0,instK:1,editId:id,sav:t.type==='저축·투자'?(t.sav?t.sav.k+'|'+t.sav.n:''):undefined};
   S.pick={open:false,main:c,adding:null};S.sheet=true;S.sheetSeen=false;S.txOpen=null;S.dayPop=false}
@@ -1215,6 +1216,7 @@ document.addEventListener('click',e=>{
     }
   }
   else if(a==='fown'){const f=S.form;f.owner=v;f.memo=($('#memo')||{value:f.memo}).value;f.amt=($('#amt')||{value:f.amt}).value;
+    if(f.type==='저축·투자'){f.sav=undefined}
     const vis=pmOf(PAYTYPES[f.type]||[]);if(!vis.some(x=>x.n===f.pay)){const pt=(PM.find(x=>x.n===f.pay)||{}).t;const same=vis.find(x=>x.t===pt);f.pay=(same||vis[0]||{}).n||'';f.inst=0;f.instK=1}
     if(f.type==='이체'){const tl=pmOf(CB==='결제일'?['통장']:['통장','신용카드']);if(!tl.some(x=>x.n===f.to)||f.to===f.pay)f.to=(tl.find(x=>x.n!==f.pay)||{}).n||''}}
   else if(a==='fpt'){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;S.form.ptype=v;const f0=pmOf([v])[0];S.form.pay=f0?f0.n:'';if(v!=='신용카드'){S.form.inst=0;S.form.instK=1}S.sheetSeen=true}
