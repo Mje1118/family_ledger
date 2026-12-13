@@ -696,6 +696,21 @@ function instPrev(f){const n=parseInt(String(f.amt||'').replace(/[^0-9]/g,''),10
   if(N<2)return '개월수를 2 이상으로 입력해 주세요.';if(k<1||k>N)return '회차는 1~'+N+' 사이로 입력해 주세요.';
   const mo=Math.floor(n/N),cnt=N-k+1,last=addMonths(f.date||todayS(),cnt-1);
   return n?`월 ${fmt(mo)}원 × ${N}개월 · ${k}회차부터 ${N}회차까지 ${cnt}건을 미리 적어요 (마지막 ${last.slice(0,4)}.${last.slice(5,7)})`:'금액은 할부 총액으로 입력해 주세요.'}
+
+const SAVK=['ISA','연금저축','IRP','예금','적금','현금'];
+const savAcct=s=>s?ITEMS.find(i=>i.kind===s.k&&i.name===s.n):null;
+function savApply(t,sign){if(t.type!=='저축·투자'||!t.sav)return;const it=savAcct(t.sav);if(it)it.amt=Math.round((it.amt+sign*Math.abs(t.amt)/10000)*10000)/10000}
+const savKey=i=>i.kind+'|'+i.name;
+function savAuto(f){if(isMortCat(catLabel(f)))return '';const s=(f.sub||'')+' '+(f.cat||'');
+  const kinds=/ISA/.test(s)?['ISA']:/연금저축/.test(s)?['연금저축']:/IRP|퇴직/.test(s)?['IRP']:/예적금|청약|비상금/.test(s)?['예금','적금','현금']:[];
+  const c=ITEMS.filter(i=>kinds.includes(i.kind));const pick=c.find(i=>i.owner===f.owner)||c[0];return pick?savKey(pick):''}
+const savSel=f=>f.sav!=null&&f.sav!==undefined?f.sav:savAuto(f);
+function savField(f){if(isMortCat(catLabel(f)))return '';
+  const l=ITEMS.filter(i=>SAVK.includes(i.kind)),cur=savSel(f);
+  return `<div class="field"><label>저축 계좌 (자산과 연동)</label>${l.length?`<div class="chips">${l.map(i=>`<button class="chip ${cur===savKey(i)?'on':''}" data-a="fsav" data-v="${savKey(i)}">${i.name}${i.owner?' · '+i.owner:''}</button>`).join('')}<button class="chip ${cur===''?'on':''}" data-a="fsav" data-v="">연동 안 함</button></div><p class="sub" style="margin-top:6px">고른 계좌의 잔액이 이 금액만큼 늘어요. 삭제하면 다시 줄어요.</p>`:'<p class="sub">자산 탭에서 ISA·연금저축·퇴직연금·예금·적금 계좌를 먼저 만들면 여기서 연동할 수 있어요.</p>'}</div>`}
+function openTx(id){const t=TX.find(x=>x.id===id);if(!t)return;const [c,s]=(t.cat||'').split(' › ');
+  S.form={type:t.type,cat:c,sub:s||'',owner:t.own,pay:t.pay||'',to:t.to||'',date:ty(t)+'-'+t.d.replace('.','-'),amt:fmt(Math.abs(t.amt)),memo:t.memo||'',inst:0,instK:1,editId:id,sav:t.type==='저축·투자'?(t.sav?t.sav.k+'|'+t.sav.n:''):undefined};
+  S.pick={open:false,main:c,adding:null};S.sheet=true;S.sheetSeen=false;S.txOpen=null}
 function payField(f){
   const isE=f.type==='지출',lab=isE?'결제 수단':f.type==='수입'?'입금 통장':'출금 통장';
   const chip=x=>`<button class="chip ${f.pay===x.n?'on':''}" data-a="fpay" data-v="${x.n}">${x.n}</button>`;
@@ -704,16 +719,16 @@ function payField(f){
     body=seg(PMT,pt,'fpt')+`<div class="chips" style="margin-top:8px">${l.map(chip).join('')}<button class="chip" data-a="openpm">+ 추가</button></div>${l.length?'':`<p class="sub" style="margin-top:6px">등록된 ${pt}가 없어요. + 추가로 만들어 주세요.</p>`}`}
   else body=`<div class="chips">${pmOf(PAYTYPES[f.type]).map(chip).join('')}<button class="chip" data-a="openpm">+ 추가</button></div>`;
   let ins='';
-  if(isE&&isCard(f.pay)){const on=+f.inst>=1;
+  if(isE&&isCard(f.pay)&&!f.editId){const on=+f.inst>=1;
     ins=`<div class="field"><label>결제 방식</label>${seg(['일시불','할부'],on?'할부':'일시불','finst')}
      ${on?`<div class="chips" style="margin-top:8px">${[2,3,4,5,6,10,12,18,24,36].map(n=>`<button class="chip ${+f.inst===n?'on':''}" data-a="fim" data-v="${n}">${n}개월</button>`).join('')}</div>
      <div style="display:flex;gap:8px;margin-top:8px"><div style="flex:1"><label class="sub" for="finm">할부 개월수</label><input id="finm" class="inp num" style="text-align:left" inputmode="numeric" value="${f.inst||''}"></div><div style="flex:1"><label class="sub" for="fink">이번이 몇 회차</label><input id="fink" class="inp num" style="text-align:left" inputmode="numeric" value="${f.instK||1}"></div></div>
      <p id="finprev" class="sub" style="margin-top:6px">${instPrev(f)}</p>`:''}</div>`}
-  return `<div class="field"><label>${lab}</label>${body}</div>${ins}`}
+  return `<div class="field"><label>${lab}</label>${body}</div>${ins}${f.type==='저축·투자'?savField(f):''}`}
 function Sheet(){
   const f=S.form,types=['지출','수입','저축·투자','이체'];
   return `<div class="sheet-bg" data-a="closesheet"><div class="sheet" role="dialog" aria-label="거래 입력" data-stop="1">
-   <div class="row"><h2 class="t" style="font-size:18px">거래 입력</h2><button class="link" data-a="openimp" style="margin-left:auto;white-space:nowrap">📄 파일에서 가져오기</button><button class="icb" data-a="closesheet" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+   <div class="row"><h2 class="t" style="font-size:18px">${f.editId?'거래 수정':'거래 입력'}</h2>${f.editId?'<span style="margin-left:auto"></span>':'<button class="link" data-a="openimp" style="margin-left:auto;white-space:nowrap">📄 파일에서 가져오기</button>'}<button class="icb" data-a="closesheet" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
    ${seg(types,f.type,'ftype')}
    <div class="field"><label for="amt">금액 (원)</label><input id="amt" class="inp amt num" inputmode="numeric" placeholder="0" value="${f.amt}"></div>
    <div class="field"><label for="fdate">날짜</label><input id="fdate" type="date" class="inp" value="${f.date}"></div>
@@ -725,7 +740,7 @@ function Sheet(){
    <div class="field"><label for="memo">메모</label><input id="memo" class="inp" placeholder="예: 마트" value="${f.memo}"></div>
    ${isMortCat(catLabel(f))?'<p class="sub">주담대 잔액이 이 금액만큼 자동으로 줄어요.</p>':''}
    ${f.type==='이체'?`<p class="sub">${isCard(f.to)?(CB==='결제일'?'카드대금 결제는 이 날짜의 지출로 잡혀요. 카드로 쓴 금액은 지출에서 빠져서 이중으로 잡히지 않아요.':'카드로 쓴 금액은 쓴 날 이미 지출로 잡혀서, 카드대금은 지출로 또 잡히지 않아요.'):'이체는 수입·지출·손익에 포함되지 않아요.'}</p>`:''}
-   <button class="btn" data-a="save">저장</button></div></div>`;
+   <button class="btn" data-a="save">저장</button>${f.editId?`<button class="btn ghost" style="color:var(--neg)" data-a="editdel">이 거래 삭제</button>`:''}${f.editId&&(TX.find(x=>x.id===f.editId)||{}).inst?`<button class="btn ghost" style="color:var(--neg)" data-a="editdelg">이 할부 전체 삭제</button>`:''}</div></div>`;
 }
 function gPrev(f){const d=parseFloat(f.don);return d>0?`현재 평가금액 약 ${fmt(Math.round(d*gpDon(f.karat||24)))}원 (1돈 ${fmt(Math.round(gpDon(f.karat||24)))}원 기준)`:`돈 수만 적으면 현재 시세로 평가금액을 계산해요. (1돈 = 3.75g)`}
 function AssetSheet(){const f=S.af,ks=Object.keys(KINDS),isD=f.mode==='부채';
@@ -1061,7 +1076,10 @@ document.addEventListener('click',e=>{
   else if(a==='delpos'){const it=ITEMS[+v],q=it&&it.pos&&it.pos[+b.dataset.k];if(!q)return;if(!confirm(`‘${q.tk}’ 종목을 삭제할까요?`))return;
     it.amt=Math.max(0,it.amt-Math.round(posBV(q)/10000));it.pos.splice(+b.dataset.k,1);toast(`${q.tk}을(를) 삭제했어요.`);return}
   else if(a==='deldebt'){const d=DEBTS[+S.mortT];if(!d)return;if(!confirm(`‘${d.name}’ 부채를 삭제할까요?`))return;DEBTS.splice(+S.mortT,1);S.mortSheet=false;toast('부채를 삭제했어요.');return}
-  else if(a==='txopen'){S.txOpen=v;S.sheetSeen=false}
+  else if(a==='txopen'){openTx(v)}
+  else if(a==='fsav'){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;S.form.sav=v;S.sheetSeen=true}
+  else if(a==='editdel'){const t=TX.find(x=>x.id===S.form.editId);if(!t){S.sheet=false;return}if(!confirm('이 거래를 삭제할까요?'))return;savApply(t,-1);const i=TX.indexOf(t);TX.splice(i,1);DEL.add(t.id);try{const d=DBX&&DBX.doc('tx/'+t.id);if(d&&d.delete)d.delete().catch(()=>{})}catch(e){}S.sheet=false;toast('거래를 삭제했어요.');return}
+  else if(a==='editdelg'){const t0=TX.find(x=>x.id===S.form.editId);if(!t0||!t0.inst){S.sheet=false;return}const gs=TX.filter(t=>t.inst&&t.inst.g===t0.inst.g);if(!confirm('이 할부의 '+gs.length+'건을 모두 삭제할까요?'))return;gs.forEach(t=>{const i=TX.indexOf(t);if(i>=0)TX.splice(i,1);if(t.id){DEL.add(t.id);try{const d=DBX&&DBX.doc('tx/'+t.id);if(d&&d.delete)d.delete().catch(()=>{})}catch(e){}}});S.sheet=false;toast('할부 '+gs.length+'건을 삭제했어요.');return}
   else if(a==='txclose')S.txOpen=null;
   else if(a==='txdel'){const i=TX.findIndex(t=>t.id===S.txOpen);if(i<0){S.txOpen=null;return}if(!confirm('이 거래를 삭제할까요?'))return;
     const id=TX[i].id;TX.splice(i,1);DEL.add(id);S.txOpen=null;try{const d=DBX&&DBX.doc('tx/'+id);if(d&&d.delete)d.delete().catch(()=>{})}catch(e){}toast('거래를 삭제했어요.');return}
@@ -1114,7 +1132,7 @@ document.addEventListener('click',e=>{
   else if(a==='cb'){CB=v;try{localStorage.setItem('gk-cb',v)}catch(e){}}
   else if(a==='opensheet'){S.sheet=true;S.sheetSeen=false;S.form={type:'지출',...firstCat('지출'),owner:S.owner==='합산'?'공동':S.owner,pay:defPay('지출'),to:defPay('이체'),date:todayS(),amt:'',memo:'',inst:0,instK:1};S.pick={open:false,main:S.form.cat,adding:null}}
   else if(a==='closesheet')S.sheet=false;
-  else if(a==='ftype'){S.form.type=v;Object.assign(S.form,firstCat(v));{const ok=pmOf(PAYTYPES[v]).some(x=>x.n===S.form.pay);if(!ok)S.form.pay=defPay(v);const b=pmOf(['통장']);if(v==='이체'){if(S.form.to===S.form.pay||!pmOf(['통장','신용카드']).some(x=>x.n===S.form.to))S.form.to=(b.find(x=>x.n!==S.form.pay)||b[0]||{}).n||''}}S.pick={open:false,main:S.form.cat,adding:null}}
+  else if(a==='ftype'){S.form.type=v;S.form.sav=undefined;Object.assign(S.form,firstCat(v));{const ok=pmOf(PAYTYPES[v]).some(x=>x.n===S.form.pay);if(!ok)S.form.pay=defPay(v);const b=pmOf(['통장']);if(v==='이체'){if(S.form.to===S.form.pay||!pmOf(['통장','신용카드']).some(x=>x.n===S.form.to))S.form.to=(b.find(x=>x.n!==S.form.pay)||b[0]||{}).n||''}}S.pick={open:false,main:S.form.cat,adding:null}}
   else if(a==='openpick')S.pick={open:true,main:S.form.cat,adding:null};
   else if(a==='closepick')S.pick.open=false;
   else if(a==='pmain'){S.pick.main=v;S.pick.adding=null}
@@ -1148,6 +1166,12 @@ document.addEventListener('click',e=>{
     const dd=dv.slice(5,7)+'.'+dv.slice(8,10);
     if(f.type==='이체'){f.cat='이체';f.sub=isCard(f.to)?'카드대금 결제':'내 계좌 간 이체'}
     if(f.type==='이체'&&f.pay===f.to){S.form.memo=$('#memo').value;toast('보내는 곳과 받는 곳을 다르게 골라 주세요.');return}
+    if(f.editId){const t=TX.find(x=>x.id===f.editId);
+      if(t){savApply(t,-1);t.y=+dv.slice(0,4);t.d=dd;t.cat=catLabel(f);t.memo=$('#memo').value;t.own=f.owner;t.amt=f.type==='이체'?-n:sign*n;t.type=f.type;if(t.added)t.added=f.type!=='이체';t.pay=f.pay;
+        if(f.type==='이체')t.to=f.to;else delete t.to;
+        if(f.type==='저축·투자'){const sv=savSel(f);if(sv){const [k,nm]=sv.split('|');t.sav={k,n:nm}}else delete t.sav}else delete t.sav;
+        savApply(t,1)}
+      S.sheet=false;S.month=+dv.slice(5,7);S.year=+dv.slice(0,4);S.toast='';toast('거래를 수정했어요.');return}
     if(f.type==='지출'&&isCard(f.pay)&&+f.inst>=1){
       const N=+f.inst,k=+f.instK||1;if(N<2){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;toast('할부 개월수를 2 이상으로 입력해 주세요.');return}
       if(k<1||k>N){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;toast('회차는 1~'+N+' 사이로 입력해 주세요.');return}
@@ -1155,7 +1179,8 @@ document.addEventListener('click',e=>{
       for(let i=k;i<=N;i++){const dvi=addMonths(dv,i-k),amt=i===N?n-mo*(N-1):mo;
         TX.push({y:+dvi.slice(0,4),d:dvi.slice(5,7)+'.'+dvi.slice(8,10),cat:catLabel(f),memo,own:f.owner,amt:-amt,type:'지출',added:true,pay:f.pay,inst:{n:N,k:i,g}});cnt++}
       S.sheet=false;S.month=+dv.slice(5,7);S.year=+dv.slice(0,4);S.toast='';toast(`${catLabel(f)} ${N}개월 할부, ${cnt}건을 적었어요.`);return}
-    TX.unshift({y:+dv.slice(0,4),d:dd,cat:catLabel(f),memo:$('#memo').value,own:f.owner,amt:f.type==='이체'?-n:sign*n,type:f.type,added:f.type!=='이체',pay:f.pay,...(f.type==='이체'?{to:f.to}:{})});
+    TX.unshift({y:+dv.slice(0,4),d:dd,cat:catLabel(f),memo:$('#memo').value,own:f.owner,amt:f.type==='이체'?-n:sign*n,type:f.type,added:f.type!=='이체',pay:f.pay,...(f.type==='이체'?{to:f.to}:{}),...(()=>{if(f.type!=='저축·투자')return {};const sv=savSel(f);if(!sv)return {};const [k,nm]=sv.split('|');return {sav:{k,n:nm}}})()});
+    if(f.type==='저축·투자')savApply(TX[0],1);
     S.sheet=false;S.month=+dv.slice(5,7);S.year=+dv.slice(0,4);S.toast='';toast(`${catLabel(f)} ${fmt(n)}원을 저장했어요.${isMortCat(catLabel(f))?' 주담대 잔액에 반영했어요.':''}`);return;
   }
   else if(a==='addstock'){S.addStock=true;S.stockForm={q:'',res:null,sel:null,manual:false,tk:'',nm:'',px:'',qty:'',owner:['나','배우자'].includes(S.owner)?S.owner:'나'}}
