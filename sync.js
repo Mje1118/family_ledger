@@ -58,14 +58,40 @@ function loginView(mode,msg){
   const su=mode==='signup';
   show(`<h1>우리집 가계부</h1><p>${su?'처음이면 가입하세요. 가족은 각자 자기 이메일로 가입해요.':'이메일과 비밀번호로 로그인해요.'}</p>
    <input id="em" type="email" autocomplete="email" placeholder="이메일" inputmode="email"><input id="pw" type="password" autocomplete="${su?'new-password':'current-password'}" placeholder="비밀번호 (6자 이상)">
-   <div class="er">${msg||''}</div><button id="go">${su?'가입하기':'로그인'}</button><button class="lk" id="sw">${su?'이미 계정이 있어요 · 로그인':'처음이에요 · 가입하기'}</button>`);
+   <div class="er">${msg||''}</div><button id="go">${su?'가입하기':'로그인'}</button><button class="lk" id="sw">${su?'이미 계정이 있어요 · 로그인':'처음이에요 · 가입하기'}</button>${su?'':'<button class="lk" id="fg">비밀번호를 잊으셨나요?</button>'}`);
   $('#sw').onclick=()=>loginView(su?'login':'signup');
+  if($('#fg'))$('#fg').onclick=()=>forgotView($('#em').value.trim());
   $('#go').onclick=async()=>{
     const e=$('#em').value.trim(),p=$('#pw').value;if(!e||p.length<6){$('.er').textContent='이메일과 6자 이상 비밀번호를 입력해 주세요.';return}
     $('#go').disabled=true;
     try{await auth(su?'signup':'login',e,p);await proceed()}catch(x){loginView(mode,x.message)}
   };
 }
+
+function forgotView(em,msg,done){
+  show(`<h1>비밀번호 찾기</h1><p>${done?'메일을 보냈어요. 메일함(스팸함도 확인)에서 링크를 누르면 새 비밀번호를 정할 수 있어요.':'가입한 이메일을 입력하면 비밀번호를 다시 정하는 링크를 보내드려요.'}</p>
+   ${done?'':`<input id="em" type="email" autocomplete="email" placeholder="가입한 이메일" inputmode="email" value="${(em||'').replace(/"/g,'')}">`}
+   <div class="er">${msg||''}</div>${done?'':'<button id="go">메일 보내기</button>'}<button class="lk" id="bk">로그인으로 돌아가기</button>`);
+  $('#bk').onclick=()=>loginView('login');
+  if(done)return;
+  $('#go').onclick=async()=>{const e=$('#em').value.trim();if(!e){$('.er').textContent='이메일을 입력해 주세요.';return}
+    $('#go').disabled=true;
+    try{const r=await fetch(U+'/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',headers:{apikey:K,'Content-Type':'application/json'},body:JSON.stringify({email:e})});
+      if(!r.ok){const m=await errMsg(r);throw new Error(/rate limit|security purposes|too many/i.test(m)?'잠시 뒤에 다시 시도해 주세요. (메일은 짧은 시간에 여러 번 보낼 수 없어요)':ko(m))}
+      forgotView(e,'',true)}catch(x){forgotView(e,x.message)}}
+}
+function resetView(tok,msg){
+  show(`<h1>새 비밀번호 정하기</h1><p>앞으로 사용할 비밀번호를 입력해 주세요. (6자 이상)</p>
+   <input id="p1" type="password" autocomplete="new-password" placeholder="새 비밀번호"><input id="p2" type="password" autocomplete="new-password" placeholder="새 비밀번호 확인">
+   <div class="er">${msg||''}</div><button id="go">비밀번호 바꾸기</button>`);
+  $('#go').onclick=async()=>{const a=$('#p1').value,b=$('#p2').value;
+    if(a.length<6){$('.er').textContent='비밀번호는 6자 이상이어야 해요.';return}if(a!==b){$('.er').textContent='두 비밀번호가 달라요.';return}
+    $('#go').disabled=true;
+    try{const r=await fetch(U+'/auth/v1/user',{method:'PUT',headers:{apikey:K,'Content-Type':'application/json',Authorization:'Bearer '+tok.access_token},body:JSON.stringify({password:a})});
+      if(!r.ok)throw new Error(ko(await errMsg(r)));
+      setSess(tok);try{history.replaceState(null,'',location.pathname)}catch(e){}await proceed()}catch(x){resetView(tok,x.message)}}
+}
+function hashParams(){try{return new URLSearchParams((location.hash||'').replace(/^#/,''))}catch(e){return new URLSearchParams()}}
 function familyView(msg){
   show(`<h1>가족 연결</h1><p>한 사람이 먼저 새 가족을 만들고, 나온 초대 코드를 배우자가 입력하면 같은 가계부를 같이 써요.</p>
    <button id="mk">새 가족 만들기 (처음 한 명)</button><p style="margin:16px 0 8px">또는 배우자에게 받은 초대 코드로 참여</p>
@@ -116,10 +142,13 @@ const db={
 };
 const user={async isOwner(){return ROLE==='A'}};
 window.claude={use:async n=>{await gate;return n==='db'?db:n==='user'?user:null}};
-window.GK={logout,async fn(name,body){const r=await raw('/functions/v1/'+name,{method:'POST',body:JSON.stringify(body)});let j=null;try{j=await r.json()}catch(e){}if(r.status===404)throw new Error('NOFN');if(!r.ok)throw new Error((j&&(j.error||j.message))||('오류 '+r.status));return j},async wipeTx(){const r=await raw(`/rest/v1/tx?family_id=eq.${FAM}`,{method:'DELETE',headers:{Prefer:'return=minimal'}});if(!r.ok)throw new Error(await errMsg(r));setTimeout(tick,300)},get code(){return CODE},get role(){return ROLE}};
+window.GK={logout,async deleteAccount(){await rpc('delete_account');lss('gk-sess',null);sess=null;try{['gk-imprules'].forEach(k=>localStorage.removeItem(k))}catch(e){}},async fn(name,body){const r=await raw('/functions/v1/'+name,{method:'POST',body:JSON.stringify(body)});let j=null;try{j=await r.json()}catch(e){}if(r.status===404)throw new Error('NOFN');if(!r.ok)throw new Error((j&&(j.error||j.message))||('오류 '+r.status));return j},async wipeTx(){const r=await raw(`/rest/v1/tx?family_id=eq.${FAM}`,{method:'DELETE',headers:{Prefer:'return=minimal'}});if(!r.ok)throw new Error(await errMsg(r));setTimeout(tick,300)},get code(){return CODE},get role(){return ROLE}};
 
 document.addEventListener('DOMContentLoaded',()=>{
   if(!U||!K){show('<h1>설정이 필요해요</h1><p>config.js에 Supabase 주소와 공개 키를 넣어 주세요.</p>');return}
-  if(sess)proceed();else loginView('login');
+  const hp=hashParams();
+  if(hp.get('type')==='recovery'&&hp.get('access_token')){resetView({access_token:hp.get('access_token'),refresh_token:hp.get('refresh_token')||''})}
+  else if(hp.get('error_description')){try{history.replaceState(null,'',location.pathname)}catch(e){}loginView('login','링크가 만료되었거나 이미 사용되었어요. 비밀번호 찾기를 다시 시도해 주세요.')}
+  else if(sess)proceed();else loginView('login');
 });
 })();
