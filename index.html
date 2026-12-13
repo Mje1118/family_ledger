@@ -598,7 +598,7 @@ function Assets(){
   const emCard=()=>{const rs=ITEMS.filter(i=>i.kind==='현금'&&i.name==='비상금'&&(ao==='합산'||i.owner===ao));const need=(ao==='합산'?['나','배우자']:[ao]).filter(o=>!rs.some(i=>i.owner===o));
     return `<section class="card" style="padding:8px 16px 4px"><div class="row"><div class="row" style="gap:8px;justify-content:flex-start"><i class="dot" style="background:var(--c5)"></i><h2 class="t">비상금</h2></div><b class="num">${fmt(rs.reduce((a,i)=>a+iAmt(i),0)*10000)}원</b></div>
      ${rs.length?rs.map(r=>`<div class="it sb"><div class="l"><b>${r.name}</b><span class="sub">${r.owner} · 가계부와 연동</span></div><span style="display:flex;align-items:center;gap:6px"><span class="num" style="font-weight:700">${fmt(iAmt(r)*10000)}</span><button class="link" style="min-height:0;padding:4px" data-a="emedit" data-v="${ITEMS.indexOf(r)}">수정</button>${delb('ITEMS',ITEMS.indexOf(r),r.name)}</span></div>`).join(''):`<p class="sub" style="padding:10px 0">아직 비상금이 없어요. 만들면 가계부의 저축·투자 › 비상금과 연동돼요.</p>`}
-     ${need.length?`<div style="padding:4px 0">${need.map(o=>`<button class="link" data-a="emadd" data-v="${o}">+ ${o} 비상금 만들기</button>`).join(' ')}</div>`:''}</section>`};
+     <div style="padding:4px 0"><button class="link" data-a="openasset" data-k="현금" data-em="1">+ 비상금 추가</button></div></section>`};
   const groupTop=(title,ks,alt)=>{const its=ks.map(k=>({k,c:col(k),v:gv(k)})).filter(x=>x.v>0);const sec=alt&&alt.length&&S.stkv==='섹터별';const use=sec?alt:its;
     return `<section class="card"><div class="row" style="margin-bottom:2px"><div class="sub">${title} 합계</div>${alt&&alt.length?`<div style="width:170px">${seg(['자산 비중','섹터별'],sec?'섹터별':'자산 비중','stkv')}</div>`:''}</div><p class="num" style="font-size:26px;font-weight:700;margin-bottom:10px">${fmt(sumK(ks)*10000)}원</p>
     <div style="display:flex;gap:16px;align-items:center">${donut(use,104)}${legend(use)}</div></section>`};
@@ -773,12 +773,12 @@ function AssetSheet(){const f=S.af,ks=Object.keys(KINDS),isD=f.mode==='부채';
   <div class="field"><label>소유자</label>${seg(['나','배우자'],f.owner,'aown')}</div>
   <p class="sub">저장하면 가계부에 ‘대출이자 › 이름 이자’와 ‘대출상환 › 이름 원금’ 분류가 생겨요. 원금을 갚을 때 적으면 잔액이 자동으로 줄어요. 주택담보대출은 부동산 탭의 주담대 잔액을 사용해요.</p>
   <button class="btn" data-a="savedebt">부채 저장</button>`:`
-  <div class="field"><label>자산 종류</label><div class="chips">${ks.map(k=>`<button class="chip ${f.kind===k?'on':''}" data-a="akind" data-v="${k}">${k}</button>`).join('')}</div></div>
+  ${f.em?'':`<div class="field"><label>자산 종류</label><div class="chips">${ks.map(k=>`<button class="chip ${f.kind===k?'on':''}" data-a="akind" data-v="${k}">${k}</button>`).join('')}</div></div>`}
   ${f.kind==='부동산'?`<p class="sub">부동산은 주소 검색으로 단지를 찾고 동·호수, 매입금액, 평가금액, 주담대 잔액을 입력해요.</p><button class="btn" data-a="toprop">부동산 추가로 이동</button>`:f.kind==='코인'?`<p class="sub">코인은 티커, 수량, 평균 매입가로 입력해요.</p><button class="btn" data-a="togcoin">코인 추가로 이동</button>`:f.kind==='주식'?`<p class="sub">주식은 종목마다 티커, 매입 단가, 수량으로 입력해요.</p><button class="btn" data-a="togstock">종목 추가로 이동</button>`:`
   ${f.kind==='금'?`<div class="field"><label>순도</label><div class="chips">${[24,18,14].map(k=>`<button class="chip ${(f.karat||24)===k?'on':''}" data-a="akarat" data-v="${k}">${k}K</button>`).join('')}</div></div>
   <div class="field"><label for="adon">무게 (돈)</label><input id="adon" class="inp num" style="text-align:left" inputmode="decimal" placeholder="예: 3.75" value="${f.don||''}"><p id="gprev" class="sub" style="margin-top:6px">${gPrev(f)}</p></div>
   <div class="field"><label for="agbuy">매입 총액 (원)</label><input id="agbuy" class="inp num" style="text-align:left" inputmode="numeric" placeholder="비우면 오늘 시세가 매입가" value="${f.gbuy||''}"></div>`:`<div class="field"><label for="aamt">현재 평가금액 (원)</label><input id="aamt" class="inp amt num" inputmode="numeric" placeholder="0" value="${f.amt}"></div>`}
-  <div class="field"><label for="aname">이름</label><input id="aname" class="inp" placeholder="${KPH[f.kind]}" value="${f.name}"></div>
+  <div class="field"><label for="aname">이름</label><input id="aname" class="inp" placeholder="${KPH[f.kind]}" value="${f.name}"${f.em?' readonly':''}></div>
   <div class="field"><label>소유자</label>${seg(['나','배우자'],f.owner,'aown')}</div>
   <p class="sub">매달 말에 금액만 바꿔 주면 자산 추이에 반영돼요.</p>
   <button class="btn" data-a="saveasset">저장</button>`}`}</div></div>`;
@@ -1084,7 +1084,7 @@ document.addEventListener('click',e=>{
   else if(a==='gosub'){S.back={sub:S.sub,y:document.querySelector('.scroll')?.scrollTop||0};S.sub=v;S.setY=0;try{history.pushState({gk:1},'');S.pushed=true}catch(e){S.pushed=false}}
   else if(a==='subback'){if(S.pushed){S.pushed=false;try{history.back();return}catch(e){}}goBack()}
   else if(a==='togcat')S.open[v]=!S.open[v];
-  else if(a==='openasset'){S.assetSheet=true;S.sheetSeen=false;const dk={부동산:'부동산',주식:'주식',현금:'현금',금:'금',코인:'코인'}[S.tab==='assets'?S.sub:''];if((b.dataset.k||dk)==='부동산'){openProp();return}S.af={mode:'자산',kind:b.dataset.k||dk||'현금',owner:['나','배우자'].includes(S.owner)?S.owner:'나',amt:'',name:''}}
+  else if(a==='openasset'){S.assetSheet=true;S.sheetSeen=false;const dk={부동산:'부동산',주식:'주식',현금:'현금',금:'금',코인:'코인'}[S.tab==='assets'?S.sub:''];if((b.dataset.k||dk)==='부동산'){openProp();return}S.af={mode:'자산',kind:b.dataset.k||dk||'현금',owner:['나','배우자'].includes(S.owner)?S.owner:'나',amt:'',name:b.dataset.em?'비상금':'',em:!!b.dataset.em}}
   else if(a==='closeasset')S.assetSheet=false;
   else if(a==='emadd'){if(!ITEMS.some(i=>i.kind==='현금'&&i.name==='비상금'&&i.owner===v)){ITEMS.push({kind:'현금',name:'비상금',owner:v,amt:0});toast(`${v} 비상금을 만들었어요.`)}}
   else if(a==='emedit'){const it=ITEMS[+v];if(!it)return;const r=prompt(`${it.owner} 비상금의 현재 금액(원)을 입력하세요.`,String(Math.round(iAmt(it)*10000)));if(r===null)return;const n=parseInt(String(r).replace(/[^0-9]/g,''),10);if(isNaN(n))return;it.amt=n/10000}
@@ -1107,7 +1107,7 @@ document.addEventListener('click',e=>{
       ITEMS.push({kind:'금',name:nm,owner:f.owner,don:d,karat:k,gbuy:gs===''?Math.round(d*gpDon(k)):gb,g0:gs!==''&&gb===0,amt:Math.round(d*gpDon(k)/10000)});S.assetSheet=false;toast(`${f.owner} · ${nm} ${d}돈을 추가했어요.`);return}
     const n=parseInt(($('#aamt').value||'').replace(/[^0-9]/g,''),10);
     if(!n){S.af.name=$('#aname').value;toast('금액을 입력해 주세요.');return}
-    const name=($('#aname').value||'').trim()||f.kind;
+    const name=f.em?'비상금':($('#aname').value||'').trim()||f.kind;
     ITEMS.push({kind:KINDS[f.kind],name,owner:f.owner,amt:n/10000});S.assetSheet=false;toast(`${f.owner} · ${name} ${fmt(n)}원을 추가했어요.`);return;
   }
   else if(a==='pie')S.pie=v;
