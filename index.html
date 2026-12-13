@@ -718,7 +718,7 @@ function savField(f){if(isMortCat(catLabel(f)))return '';
   return `<div class="field"><label>저축 계좌 (자산과 연동)</label>${l.length?`<div class="chips">${l.map(i=>`<button class="chip ${cur===savKey(i)?'on':''}" data-a="fsav" data-v="${savKey(i)}">${i.name}${i.owner?' · '+i.owner:''}</button>`).join('')}<button class="chip ${cur===''?'on':''}" data-a="fsav" data-v="">연동 안 함</button></div><p class="sub" style="margin-top:6px">고른 계좌의 잔액이 이 금액만큼 늘어요. 삭제하면 다시 줄어요.</p>`:'<p class="sub">자산 탭에서 ISA·연금저축·퇴직연금·예금·적금 계좌를 먼저 만들면 여기서 연동할 수 있어요.</p>'}</div>`}
 function openTx(id){const t=TX.find(x=>x.id===id);if(!t)return;const [c,s]=(t.cat||'').split(' › ');
   S.form={type:t.type,cat:c,sub:s||'',owner:t.own,pay:t.pay||'',to:t.to||'',date:ty(t)+'-'+t.d.replace('.','-'),amt:fmt(Math.abs(t.amt)),memo:t.memo||'',inst:0,instK:1,editId:id,sav:t.type==='저축·투자'?(t.sav?t.sav.k+'|'+t.sav.n:''):undefined};
-  S.pick={open:false,main:c,adding:null};S.sheet=true;S.sheetSeen=false;S.txOpen=null}
+  S.pick={open:false,main:c,adding:null};S.sheet=true;S.sheetSeen=false;S.txOpen=null;S.dayPop=false}
 function payField(f){
   const isE=f.type==='지출',lab=isE?(/^카드대금/.test(f.cat||'')?'출금 통장':'결제 수단'):f.type==='수입'?'입금 통장':'출금 통장';
   const chip=x=>`<button class="chip ${f.pay===x.n?'on':''}" data-a="fpay" data-v="${x.n}">${x.n}</button>`;
@@ -991,6 +991,16 @@ function TxSheet(){const t=TX.find(x=>x.id===S.txOpen);if(!t)return '';
   <div class="row"><h2 class="t" style="font-size:18px">거래 상세</h2><button class="icb" data-a="txclose" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="card" style="padding:12px 14px"><b>${t.cat}${t.memo?' · '+t.memo:''}</b><div class="sub">${ty(t)}.${t.d} · ${t.own} · ${t.type}${t.inst?' · 할부 '+t.inst.k+'/'+t.inst.n+'회차 (남은 '+(t.inst.n-t.inst.k)+'회)':''}${t.pay?' · '+t.pay+(t.type==='이체'&&t.to?' → '+t.to:''):''}</div><p class="num" style="font-size:22px;font-weight:700;margin-top:6px">${sgn(t.amt)}원</p></div>
   <button class="btn" style="background:var(--neg);color:#fff" data-a="txdel">이 거래 삭제</button>${t.inst?`<button class="btn ghost" style="color:var(--neg)" data-a="txdelg">이 할부 전체 삭제 (${t.inst.n-t.inst.k+1}건 이상)</button>`:''}</div></div>`}
+function DaySheet(){const m=S.month,d=S.day,WK=['일','월','화','수','목','금','토'],w=new Date(S.year,m-1,d).getDay();
+  const key=String(m).padStart(2,'0')+'.'+String(d).padStart(2,'0');
+  const l=sortTx(TX.filter(t=>yo(t)&&t.d===key&&(S.owner==='합산'||t.own===S.owner)));
+  const inc=l.filter(t=>t.amt>0&&calOk(t)).reduce((a,t)=>a+t.amt,0),ex=l.reduce((a,t)=>a+expAmt(t),0);
+  const rows=l.length?l.map(t=>`<div class="it" data-a="txopen" data-v="${t.id}" role="button" tabindex="0" style="cursor:pointer"><div class="l"><b>${t.cat}${t.memo?' · '+t.memo:''}</b><span class="sub">${t.own} · ${t.type}${t.inst?' · 할부 '+t.inst.k+'/'+t.inst.n:''}${t.type==='이체'&&t.pay?' · '+t.pay+' → '+(t.to||'?'):t.pay?' · '+t.pay:''}</span></div><span class="num ${t.amt>0?'pos':''}" style="font-weight:700">${sgn(t.amt)}</span></div>`).join(''):`<p class="empty">이 날의 내역이 없어요.</p>`;
+  return `<div class="sheet-bg" data-a="daypopclose"><div class="sheet" role="dialog" aria-label="${m}월 ${d}일 내역" data-stop="1">
+  <div class="row"><h2 class="t" style="font-size:18px">${m}월 ${d}일 (${WK[w]})</h2><button class="icb" data-a="daypopclose" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  ${l.length?`<div class="sub num" style="margin:2px 0 6px">${inc?'수입 +'+fmt(inc)+'원':''}${inc&&ex>0?' · ':''}${ex>0?'지출 '+fmt(ex)+'원':''}</div>`:''}
+  <div class="card" style="padding:4px 14px;max-height:50vh;overflow:auto">${rows}</div>
+  <button class="btn" data-a="dayadd">+ 이 날짜에 거래 입력</button></div></div>`}
 function MortSheet(){const t=S.mortT,mp=String(t).startsWith('p:')?propById(String(t).slice(2)):null,d=mp?null:DEBTS[+t],cur=(d?dNow(d):mp?mortNowP(mp):0)*10000,nm=d?d.name:mp?mp.name+' 주담대':'주담대';
   return `<div class="sheet-bg" data-a="closemort"><div class="sheet" role="dialog" aria-label="${nm} 기준 잔액" data-stop="1">
   <div class="row"><h2 class="t" style="font-size:18px">${nm} 기준 잔액 수정</h2><button class="icb" data-a="closemort" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -1007,7 +1017,7 @@ function render(){
   const keepScroll=app.querySelector('.scroll')?.scrollTop||0; const keepSheet=app.querySelector('.sheet')?.scrollTop||0;
   app.innerHTML=body+`<nav class="nav" aria-label="주요 메뉴">${nav.map(([k,n,i])=>`<button class="nv ${S.tab===k?'on':''}" data-a="tab" data-v="${k}" ${S.tab===k?'aria-current="page"':''}>${svgI(i)}<span>${n}</span></button>`).join('')}</nav>`
    +((S.tab==='ledger')?`<button class="fab" data-a="opensheet" aria-label="거래 입력"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>`:'')
-   +(S.sheet?Sheet():'')+(S.sheet&&S.pick.open?Picker():'')+(S.addStock?StockSheet():'')+(S.acctSheet?AcctSheet():'')+(S.mortSheet?MortSheet():'')+(S.txOpen?TxSheet():'')+(S.propSheet?PropSheet():'')+(S.trSheet?TradeSheet():'')+(S.coinSheet?CoinSheet():'')+(S.ed?EditSheet():'')+(S.tabSheet?TabSheet():'')+(S.homeSheet?HomeSheet():'')+(S.flt.open?FilterSheet():'')+(S.pmSheet?PmSheet():'')+(S.imp&&S.imp.open?ImpSheet():'')+(S.assetSheet?AssetSheet():'')+(S.toast?`<div class="toast" role="status">${S.toast}</div>`:'');
+   +(S.sheet?Sheet():'')+(S.sheet&&S.pick.open?Picker():'')+(S.addStock?StockSheet():'')+(S.acctSheet?AcctSheet():'')+(S.mortSheet?MortSheet():'')+(S.dayPop?DaySheet():'')+(S.txOpen?TxSheet():'')+(S.propSheet?PropSheet():'')+(S.trSheet?TradeSheet():'')+(S.coinSheet?CoinSheet():'')+(S.ed?EditSheet():'')+(S.tabSheet?TabSheet():'')+(S.homeSheet?HomeSheet():'')+(S.flt.open?FilterSheet():'')+(S.pmSheet?PmSheet():'')+(S.imp&&S.imp.open?ImpSheet():'')+(S.assetSheet?AssetSheet():'')+(S.toast?`<div class="toast" role="status">${S.toast}</div>`:'');
   const sc=app.querySelector('.scroll'); if(sc)sc.scrollTop=(S.setY!==undefined?S.setY:keepScroll); S.setY=undefined;
   const sh=app.querySelector('.sheet'); if(sh){sh.scrollTop=keepSheet; if(S.sheetSeen)sh.classList.add('noanim'); S.sheetSeen=true;} else S.sheetSeen=false;
   $('#newcat')?.focus();
@@ -1169,7 +1179,8 @@ document.addEventListener('click',e=>{
     window.GK.deleteAccount().then(()=>{alert('탈퇴가 완료되었어요. 그동안 사용해 주셔서 감사합니다.');location.reload()}).catch(e=>toast('탈퇴하지 못했어요: '+(e&&e.message||e)));return}
   else if(a==='logout'){if(confirm('로그아웃할까요?'))window.GK.logout();return}
   else if(a==='view')S.view=v==='달력'?'cal':'list';
-  else if(a==='day')S.day=+v;
+  else if(a==='day'){S.day=+v;S.dayPop=true}
+  else if(a==='daypopclose')S.dayPop=false;
   else if(a==='trend')S.trend=v;
   else if(a==='homeowner')S.homeOwner=v;
   else if(a==='goaledit')S.goalEdit=!S.goalEdit;
@@ -1177,7 +1188,7 @@ document.addEventListener('click',e=>{
   else if(a==='mode'){S.mode=v;applyTheme()}
   else if(a==='me'){try{if(v==='auto')localStorage.removeItem('gk-me');else localStorage.setItem('gk-me',v)}catch(e){}location.reload();return}
   else if(a==='cb'){CB=v;try{localStorage.setItem('gk-cb',v)}catch(e){}}
-  else if(a==='opensheet'){S.sheet=true;S.sheetSeen=false;S.form={type:'지출',...firstCat('지출'),owner:S.owner==='합산'?'공동':S.owner,pay:defPay('지출'),to:defPay('이체'),date:todayS(),amt:'',memo:'',inst:0,instK:1};S.pick={open:false,main:S.form.cat,adding:null}}
+  else if(a==='opensheet'||a==='dayadd'){const dd0=a==='dayadd'?`${S.year}-${String(S.month).padStart(2,'0')}-${String(S.day).padStart(2,'0')}`:null;S.dayPop=false;S.sheet=true;S.sheetSeen=false;S.form={type:'지출',...firstCat('지출'),owner:S.owner==='합산'?'공동':S.owner,pay:defPay('지출'),to:defPay('이체'),date:dd0||todayS(),amt:'',memo:'',inst:0,instK:1};S.pick={open:false,main:S.form.cat,adding:null}}
   else if(a==='closesheet')S.sheet=false;
   else if(a==='ftype'){S.form.type=v;S.form.sav=undefined;Object.assign(S.form,firstCat(v));{const ok=pmOf(PAYTYPES[v]).some(x=>x.n===S.form.pay);if(!ok)S.form.pay=defPay(v);const b=pmOf(['통장']);if(v==='이체'){if(S.form.to===S.form.pay||!pmOf(['통장','신용카드']).some(x=>x.n===S.form.to))S.form.to=(b.find(x=>x.n!==S.form.pay)||b[0]||{}).n||''}}S.pick={open:false,main:S.form.cat,adding:null}}
   else if(a==='openpick')S.pick={open:true,main:S.form.cat,adding:null};
