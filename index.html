@@ -155,7 +155,8 @@ const PMT=['신용카드','체크카드','통장','현금'];
 let PM=PM0.map(x=>({...x}));
 try{const q=JSON.parse(localStorage.getItem('gk-pm')||'null');if(Array.isArray(q)&&q.length&&q.every(x=>x&&x.n&&PMT.includes(x.t)))PM=q}catch(e){}
 const savePM=()=>{try{localStorage.setItem('gk-pm',JSON.stringify(PM))}catch(e){}};
-const pmOf=ts=>PM.filter(x=>ts.includes(x.t));
+const pmVis=(x,ow)=>!x.o||!ow||ow==='공동'||x.o===ow;
+const pmOf=ts=>{const ow=(S.sheet&&S.form)?S.form.owner:null;return PM.filter(x=>ts.includes(x.t)&&pmVis(x,ow))};
 const PAYTYPES={'지출':PMT,'수입':['통장'],'저축·투자':['통장'],'이체':['통장']};
 const isCard=n=>(PM.find(x=>x.n===n)||{}).t==='신용카드';
 let CB='결제일';try{const v=localStorage.getItem('gk-cb');if(v==='쓴 날'||v==='결제일')CB=v}catch(e){}
@@ -351,8 +352,9 @@ function FilterSheet(){const f=S.flt;
 function PmSheet(){const g=S.pmf;
  return `<div class="sheet-bg" data-a="closepm"><div class="sheet" role="dialog" aria-label="카드·통장 관리" data-stop="1">
   <div class="row"><h2 class="t" style="font-size:18px">카드·통장 관리</h2><button class="icb" data-a="closepm" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <p class="sub">거래를 입력할 때 어떤 카드로 결제했는지, 어느 통장으로 옮겼는지 고를 수 있어요. 카드·계좌 번호는 저장하지 않아요. ${CB==='결제일'?'신용카드로 쓴 돈은 카드값을 낸 날(카드대금 결제) 지출로 잡아요. 카드값은 이체로 입력하세요.':'신용카드로 쓴 돈은 쓴 날 지출로 잡고, 카드값을 낼 때는 지출이 아니라 이체(카드대금 결제)로 입력해요.'} 기준은 더보기에서 바꿀 수 있어요.</p>
-  ${PMT.map(t=>{const rs=PM.map((x,i)=>({...x,i})).filter(x=>x.t===t);return rs.length?`<div><div class="sub" style="padding:6px 0">${t}</div>${rs.map(x=>`<div class="it" style="min-height:46px"><span><b>${x.n}</b>${x.t==='신용카드'?`<span class="sub" style="display:block">결제 예정 ${fmt(cardDue(x.n).due)}원 · 쓴 금액 ${fmt(cardDue(x.n).used)} − 낸 금액 ${fmt(cardDue(x.n).paid)}</span>`:''}</span><button class="icb" data-a="pmdel" data-v="${x.i}" aria-label="${x.n} 삭제"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join('')}</div>`:''}).join('')}
+  <p class="sub">거래를 입력할 때 어떤 카드로 결제했는지, 어느 통장으로 옮겼는지 고를 수 있어요. 카드·계좌 번호는 저장하지 않아요. ${CB==='결제일'?'신용카드로 쓴 돈은 카드값을 낸 날 지출로 잡아요. 카드값은 지출 › 카드대금으로 입력하세요.':'신용카드로 쓴 돈은 쓴 날 지출로 잡고, 카드값을 낼 때는 지출이 아니라 이체(카드대금 결제)로 입력해요.'} 기준은 더보기에서 바꿀 수 있어요.</p>
+  ${['나','배우자','공통'].map(ow=>{const all=PM.map((x,i)=>({...x,i})).filter(x=>(x.o||'공통')===ow);if(!all.length)return '';return `<div style="margin-top:10px"><b style="font-size:15px">${ow==='공통'?'공통 · 모두에게 보임':ow}</b>`+PMT.map(t=>{const rs=all.filter(x=>x.t===t);return rs.length?`<div><div class="sub" style="padding:6px 0">${t}</div>${rs.map(x=>`<div class="it" style="min-height:46px"><span><b>${x.n}</b>${x.t==='신용카드'?`<span class="sub" style="display:block">결제 예정 ${fmt(cardDue(x.n).due)}원 · 쓴 금액 ${fmt(cardDue(x.n).used)} − 낸 금액 ${fmt(cardDue(x.n).paid)}</span>`:''}</span><span style="display:flex;align-items:center;gap:4px">${x.t==='현금'?'':`<button class="link" style="min-height:0;padding:4px 6px;font-size:12px" data-a="pmcyc" data-v="${x.i}" aria-label="${x.n} 소유자 바꾸기">${ow} ›</button>`}<button class="icb" data-a="pmdel" data-v="${x.i}" aria-label="${x.n} 삭제"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div>`).join('')}</div>`:''}).join('')+'</div>'}).join('')}
+  <div class="field"><label>누구 것인가요?</label>${seg(['나','배우자'],g.o||'나','pmown')}</div>
   <div class="field"><label for="pmname">새로 추가</label><input id="pmname" class="inp" placeholder="예: 삼성카드, 토스뱅크" value="${g.name}"></div>
   <div class="chips">${PMT.map(t=>`<button class="chip ${g.t===t?'on':''}" data-a="pmtype" data-v="${t}">${t}</button>`).join('')}</div>
   <button class="btn" data-a="pmadd">추가</button></div></div>`}
@@ -724,7 +726,7 @@ function payField(f){
   const chip=x=>`<button class="chip ${f.pay===x.n?'on':''}" data-a="fpay" data-v="${x.n}">${x.n}</button>`;
   let body;
   if(isE&&/^카드대금/.test(f.cat||'')){body=`<div class="chips">${pmOf(['통장']).map(chip).join('')}<button class="chip" data-a="openpm">+ 추가</button></div><p class="sub" style="margin-top:6px">카드값이 빠져나가는 통장을 골라 주세요.</p>`}
-  else if(isE){const pt=(PM.find(x=>x.n===f.pay)||{}).t||f.ptype||PMT[0],l=PM.filter(x=>x.t===pt);
+  else if(isE){const pt=(PM.find(x=>x.n===f.pay)||{}).t||f.ptype||PMT[0],l=pmOf([pt]);
     body=seg(PMT,pt,'fpt')+`<div class="chips" style="margin-top:8px">${l.map(chip).join('')}<button class="chip" data-a="openpm">+ 추가</button></div>${l.length?'':`<p class="sub" style="margin-top:6px">등록된 ${pt}가 없어요. + 추가로 만들어 주세요.</p>`}`}
   else body=`<div class="chips">${pmOf(PAYTYPES[f.type]).map(chip).join('')}<button class="chip" data-a="openpm">+ 추가</button></div>`;
   let ins='';
@@ -1211,8 +1213,10 @@ document.addEventListener('click',e=>{
       arr.push(name);S.form.cat=P.main;S.form.sub=name;P.adding=null;P.open=false;toast(`‘${P.main} › ${name}’을(를) 추가했어요.`);return;
     }
   }
-  else if(a==='fown')S.form.owner=v;
-  else if(a==='fpt'){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;S.form.ptype=v;const f0=PM.find(x=>x.t===v);S.form.pay=f0?f0.n:'';if(v!=='신용카드'){S.form.inst=0;S.form.instK=1}S.sheetSeen=true}
+  else if(a==='fown'){const f=S.form;f.owner=v;f.memo=($('#memo')||{value:f.memo}).value;f.amt=($('#amt')||{value:f.amt}).value;
+    const vis=pmOf(PAYTYPES[f.type]||[]);if(!vis.some(x=>x.n===f.pay)){const pt=(PM.find(x=>x.n===f.pay)||{}).t;const same=vis.find(x=>x.t===pt);f.pay=(same||vis[0]||{}).n||'';f.inst=0;f.instK=1}
+    if(f.type==='이체'){const tl=pmOf(CB==='결제일'?['통장']:['통장','신용카드']);if(!tl.some(x=>x.n===f.to)||f.to===f.pay)f.to=(tl.find(x=>x.n!==f.pay)||{}).n||''}}
+  else if(a==='fpt'){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;S.form.ptype=v;const f0=pmOf([v])[0];S.form.pay=f0?f0.n:'';if(v!=='신용카드'){S.form.inst=0;S.form.instK=1}S.sheetSeen=true}
   else if(a==='finst'){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;S.form.inst=v==='할부'?(S.form.inst||3):0;S.form.instK=1;S.sheetSeen=true}
   else if(a==='fim'){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;S.form.inst=+v;S.sheetSeen=true}
   else if(a==='fpay'){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;S.form.pay=v;if(!isCard(v)){S.form.inst=0;S.form.instK=1}S.sheetSeen=true}
@@ -1255,8 +1259,10 @@ document.addEventListener('click',e=>{
   else if(a==='closecoin')S.coinSheet=false;
   else if(a==='openpm'){S.pmSheet=true;S.sheetSeen=false}
   else if(a==='closepm')S.pmSheet=false;
+  else if(a==='pmown'){S.pmf.name=$('#pmname').value;S.pmf.o=v;S.sheetSeen=true}
+  else if(a==='pmcyc'){const x=PM[+v];if(x){const c=x.o||'공통',n=c==='나'?'배우자':c==='배우자'?'공통':'나';if(n==='공통')delete x.o;else x.o=n;savePM();S.sheetSeen=true}}
   else if(a==='pmtype'){S.pmf.name=$('#pmname').value;S.pmf.t=v;S.sheetSeen=true}
-  else if(a==='pmadd'){const nm=$('#pmname').value.trim();if(!nm){toast('이름을 입력해 주세요.');return}if(PM.some(x=>x.n===nm)){toast('이미 있는 이름이에요.');return}PM.push({n:nm,t:S.pmf.t});savePM();S.pmf.name='';S.sheetSeen=true;toast(`${nm}을(를) 추가했어요.`);return}
+  else if(a==='pmadd'){const nm=$('#pmname').value.trim();if(!nm){toast('이름을 입력해 주세요.');return}if(PM.some(x=>x.n===nm)){toast('이미 있는 이름이에요.');return}PM.push(S.pmf.t==='현금'?{n:nm,t:S.pmf.t}:{n:nm,t:S.pmf.t,o:S.pmf.o||'나'});savePM();S.pmf.name='';S.sheetSeen=true;toast(`${nm}을(를) 추가했어요.`);return}
   else if(a==='pmdel'){const x=PM[+v];if(PM.length<=1){toast('하나 이상은 남겨 주세요.');return}PM.splice(+v,1);savePM();S.sheetSeen=true;S.flt.pay=S.flt.pay.filter(n=>PM.some(y=>y.n===n))}
   else if(a==='fto2'){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;S.form.to=v;S.form.sub=isCard(v)?'카드대금 결제':'내 계좌 간 이체';S.form.cat='이체';S.sheetSeen=true}
   else if(a==='openflt'){S.flt.open=true;S.sheetSeen=false}
