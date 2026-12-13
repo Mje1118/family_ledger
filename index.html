@@ -168,8 +168,8 @@ const usShort=(n,tk,us)=>us&&tk&&(!n||n.length>12||/[a-z]{3,}.*\s/i.test(n)&&n.l
 function fixNames(){let c=0;const f=x=>{if(x&&x.us&&x.tk){const n=usShort(x.nm,x.tk,true);if(n!==x.nm){x.nm=n;c++}}};HOLD.forEach(f);ITEMS.forEach(i=>(i.pos||[]).forEach(f));return c}
 function syncBill(){const j=CB==='결제일';
   if(j){const c=PM.filter(x=>x.t==='신용카드').map(x=>x.n);const o={};Object.keys(CAT.지출).forEach(k=>{if(k==='카드대금')return;o[k]=CAT.지출[k]});o['카드대금']=c.length?c:['카드값'];
-    Object.keys(CAT.지출).forEach(k=>delete CAT.지출[k]);Object.assign(CAT.지출,o);CAT.이체['이체']=['내 계좌 간 이체']}
-  else{delete CAT.지출['카드대금'];CAT.이체['이체']=['내 계좌 간 이체','카드대금 결제']}}
+    Object.keys(CAT.지출).forEach(k=>delete CAT.지출[k]);Object.assign(CAT.지출,o);CAT.이체['이체']=XSUBS()}
+  else{delete CAT.지출['카드대금'];CAT.이체['이체']=XSUBS()}}
 const cardDue=n=>{const used=TX.filter(t=>t.type==='지출'&&t.pay===n).reduce((a,t)=>a-t.amt,0),paid=TX.filter(t=>t.type==='이체'&&t.to===n).reduce((a,t)=>a-t.amt,0);return {used,paid,due:Math.max(0,used-paid)}};
 const defPay=ty=>(pmOf(PAYTYPES[ty])[0]||{}).n||'';
 const S = {tab:'home',owner:'합산',month:12,sheet:false,view:'cal',pie:'지출',day:10,toast:'',stat:'손익',homeOwner:'합산',flt:{open:false,period:'이번 달',from:'',to:'',pay:[],types:[]},pmSheet:false,pmf:{name:'',t:'신용카드'},trend:'월별',goal:12,goalEdit:false,mode:'light',
@@ -202,7 +202,7 @@ const CAT={
   '의료·건강':['병원','약국','운동'],'쇼핑':['의류','미용','가전·가구'],'여행·여가':['여행','취미'],'세금·기타':['세금·과태료','기타']},
  수입:{'근로':['월급','상여금','연말정산 환급금'],'부업':['부업'],'금융':['배당금','이자수입'],'기타':['기타']},
  '저축·투자':{'연금':['연금저축','IRP'],'증권':['ISA','주식'],'예적금':['예적금','청약','비상금 적립'],'실물':['금 매입'],'대출상환':['주담대 원금','회사대출 원금']},
- 이체:{'이체':['내 계좌 간 이체','카드대금 결제']}};
+ 이체:{'이체':['내 계좌 간 이체','가족 간 이체','외부 송금','카드대금 결제']}};
 const catLabel=f=>f.sub?f.cat+' › '+f.sub:f.cat;
 const firstCat=t=>{const m=Object.keys(CAT[t])[0];return {cat:m,sub:CAT[t][m][0]||''}};
 let TX=[
@@ -712,6 +712,9 @@ const SAVK=['ISA','연금저축','IRP','예금','적금','현금'];
 const savAcct=s=>s?ITEMS.find(i=>i.kind===s.k&&i.name===s.n):null;
 function savApply(t,sign){if(t.type!=='저축·투자'||!t.sav)return;const it=savAcct(t.sav);if(it)it.amt=Math.round((it.amt+sign*Math.abs(t.amt)/10000)*10000)/10000}
 const savKey=i=>i.kind+'|'+i.name;
+const XSUBS=()=>CB==='결제일'?['내 계좌 간 이체','가족 간 이체','외부 송금']:['내 계좌 간 이체','가족 간 이체','외부 송금','카드대금 결제'];
+const xferTo=f=>f.sub==='가족 간 이체'?PM.filter(x=>x.t==='통장'):f.sub==='외부 송금'?[]:pmOf(CB==='결제일'?['통장']:['통장','신용카드']);
+const fixTo=f=>{if(f.type!=='이체')return;if(f.sub==='외부 송금'){f.to='외부';return}const l=xferTo(f);if(!l.some(x=>x.n===f.to)||f.to===f.pay)f.to=(l.find(x=>x.n!==f.pay)||{}).n||''};
 const savVis=(i,ow)=>!ow||ow==='공동'||!i.owner||i.owner==='공동'||i.owner===ow;
 function savAuto(f){if(isMortCat(catLabel(f)))return '';const s=(f.sub||'')+' '+(f.cat||'');
   const kinds=/ISA/.test(s)?['ISA']:/연금저축/.test(s)?['연금저축']:/IRP|퇴직/.test(s)?['IRP']:/예적금|청약|비상금/.test(s)?['예금','적금','현금']:[];
@@ -748,7 +751,7 @@ function Sheet(){
    <div class="field"><label for="fdate">날짜</label><input id="fdate" type="date" class="inp" value="${f.date}"></div>
    <div class="field"><label>누구의 거래인가요?</label>${seg(['공동','나','배우자'],f.owner,'fown')}</div>
    ${f.type==='이체'?`<div class="field"><label>출금 통장</label><div class="chips">${pmOf(['통장']).map(x=>`<button class="chip ${f.pay===x.n?'on':''}" data-a="fpay" data-v="${x.n}">${x.n}</button>`).join('')}</div></div>
-   <div class="field"><label>${CB==='결제일'?'받는 곳 (통장)':'받는 곳 (통장 또는 카드대금)'}</label><div class="chips">${pmOf(CB==='결제일'?['통장']:['통장','신용카드']).map(x=>`<button class="chip ${f.to===x.n?'on':''}" data-a="fto2" data-v="${x.n}">${x.n}${x.t==='신용카드'?' · 카드대금':''}</button>`).join('')}<button class="chip" data-a="openpm">+ 추가</button></div></div>`
+   <div class="field"><label>${f.sub==='외부 송금'?'받는 곳':f.sub==='가족 간 이체'?'받는 통장 (가족 통장 포함)':CB==='결제일'?'받는 곳 (내 통장)':'받는 곳 (내 통장 또는 카드대금)'}</label>${f.sub==='외부 송금'?`<p class="sub">내 통장이 아닌 외부로 보내는 돈이에요. 받는 분은 메모에 적어 두세요.</p>`:`<div class="chips">${xferTo(f).map(x=>`<button class="chip ${f.to===x.n?'on':''}" data-a="fto2" data-v="${x.n}">${x.n}${x.t==='신용카드'?' · 카드대금':''}${f.sub==='가족 간 이체'&&x.o&&x.o!==f.owner?' · '+x.o:''}</button>`).join('')}<button class="chip" data-a="openpm">+ 추가</button></div>`}</div>`
    :payField(f)}
    <div class="field"><label for="memo">메모</label><input id="memo" class="inp" placeholder="예: 마트" value="${f.memo}"></div>
    ${isMortCat(catLabel(f))?'<p class="sub">주담대 잔액이 이 금액만큼 자동으로 줄어요.</p>':''}
@@ -1194,11 +1197,11 @@ document.addEventListener('click',e=>{
   else if(a==='cb'){CB=v;try{localStorage.setItem('gk-cb',v)}catch(e){}}
   else if(a==='opensheet'||a==='dayadd'){const dd0=a==='dayadd'?`${S.year}-${String(S.month).padStart(2,'0')}-${String(S.day).padStart(2,'0')}`:null;S.dayPop=false;S.sheet=true;S.sheetSeen=false;S.form={type:'지출',...firstCat('지출'),owner:S.owner==='합산'?'공동':S.owner,pay:defPay('지출'),to:defPay('이체'),date:dd0||todayS(),amt:'',memo:'',inst:0,instK:1};S.pick={open:false,main:S.form.cat,adding:null}}
   else if(a==='closesheet')S.sheet=false;
-  else if(a==='ftype'){S.form.type=v;S.form.sav=undefined;Object.assign(S.form,firstCat(v));{const ok=pmOf(PAYTYPES[v]).some(x=>x.n===S.form.pay);if(!ok)S.form.pay=defPay(v);const b=pmOf(['통장']);if(v==='이체'){if(S.form.to===S.form.pay||!pmOf(['통장','신용카드']).some(x=>x.n===S.form.to))S.form.to=(b.find(x=>x.n!==S.form.pay)||b[0]||{}).n||''}}S.pick={open:false,main:S.form.cat,adding:null}}
+  else if(a==='ftype'){S.form.type=v;S.form.sav=undefined;Object.assign(S.form,firstCat(v));{const ok=pmOf(PAYTYPES[v]).some(x=>x.n===S.form.pay);if(!ok)S.form.pay=defPay(v);const b=pmOf(['통장']);if(v==='이체')fixTo(S.form)}S.pick={open:false,main:S.form.cat,adding:null}}
   else if(a==='openpick')S.pick={open:true,main:S.form.cat,adding:null};
   else if(a==='closepick')S.pick.open=false;
   else if(a==='pmain'){S.pick.main=v;S.pick.adding=null}
-  else if(a==='psub'){S.form.cat=S.pick.main;S.form.sub=v;S.pick.open=false;if(S.form.type==='지출'&&S.form.cat==='카드대금'){const b=pmOf(['통장']);if(!b.some(x=>x.n===S.form.pay))S.form.pay=(b[0]||{}).n||'';S.form.inst=0;S.form.instK=1}}
+  else if(a==='psub'){S.form.cat=S.pick.main;S.form.sub=v;S.pick.open=false;if(S.form.type==='지출'&&S.form.cat==='카드대금'){const b=pmOf(['통장']);if(!b.some(x=>x.n===S.form.pay))S.form.pay=(b[0]||{}).n||'';S.form.inst=0;S.form.instK=1}if(S.form.type==='이체')fixTo(S.form)}
   else if(a==='pmainonly'){S.form.cat=S.pick.main;S.form.sub='';S.pick.open=false;if(S.form.type==='지출'&&S.form.cat==='카드대금'){const b=pmOf(['통장']);if(!b.some(x=>x.n===S.form.pay))S.form.pay=(b[0]||{}).n||'';S.form.inst=0;S.form.instK=1}}
   else if(a==='addmain')S.pick.adding='main';
   else if(a==='addsub')S.pick.adding='sub';
@@ -1218,18 +1221,18 @@ document.addEventListener('click',e=>{
   else if(a==='fown'){const f=S.form;f.owner=v;f.memo=($('#memo')||{value:f.memo}).value;f.amt=($('#amt')||{value:f.amt}).value;
     if(f.type==='저축·투자'){f.sav=undefined}
     const vis=pmOf(PAYTYPES[f.type]||[]);if(!vis.some(x=>x.n===f.pay)){const pt=(PM.find(x=>x.n===f.pay)||{}).t;const same=vis.find(x=>x.t===pt);f.pay=(same||vis[0]||{}).n||'';f.inst=0;f.instK=1}
-    if(f.type==='이체'){const tl=pmOf(CB==='결제일'?['통장']:['통장','신용카드']);if(!tl.some(x=>x.n===f.to)||f.to===f.pay)f.to=(tl.find(x=>x.n!==f.pay)||{}).n||''}}
+    if(f.type==='이체'){const tl=pmOf(CB==='결제일'?['통장']:['통장','신용카드']);if(!tl.some(x=>x.n===f.to)||f.to===f.pay)f.to=(tl.find(x=>x.n!==f.pay)||{}).n||''}fixTo(f)}
   else if(a==='fpt'){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;S.form.ptype=v;const f0=pmOf([v])[0];S.form.pay=f0?f0.n:'';if(v!=='신용카드'){S.form.inst=0;S.form.instK=1}S.sheetSeen=true}
   else if(a==='finst'){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;S.form.inst=v==='할부'?(S.form.inst||3):0;S.form.instK=1;S.sheetSeen=true}
   else if(a==='fim'){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;S.form.inst=+v;S.sheetSeen=true}
-  else if(a==='fpay'){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;S.form.pay=v;if(!isCard(v)){S.form.inst=0;S.form.instK=1}S.sheetSeen=true}
+  else if(a==='fpay'){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;S.form.pay=v;if(!isCard(v)){S.form.inst=0;S.form.instK=1}fixTo(S.form);S.sheetSeen=true}
   else if(a==='save'){
     const n=parseInt(($('#amt').value||'').replace(/[^0-9]/g,''),10);
     if(!n){S.form.memo=$('#memo').value;toast('금액을 입력해 주세요.');return}
     const f=S.form,sign=f.type==='수입'?1:-1;
     const dv=($('#fdate')?.value)||f.date;if(!/^\d{4}-\d\d-\d\d$/.test(dv)){S.form.memo=$('#memo').value;toast('날짜를 선택해 주세요.');return}
     const dd=dv.slice(5,7)+'.'+dv.slice(8,10);
-    if(f.type==='이체'){f.cat='이체';f.sub=isCard(f.to)?'카드대금 결제':'내 계좌 간 이체'}
+    if(f.type==='이체'){f.cat='이체';f.sub=isCard(f.to)?'카드대금 결제':(['가족 간 이체','외부 송금'].includes(f.sub)?f.sub:'내 계좌 간 이체')}
     if(f.type==='이체'&&f.pay===f.to){S.form.memo=$('#memo').value;toast('보내는 곳과 받는 곳을 다르게 골라 주세요.');return}
     if(f.editId){const t=TX.find(x=>x.id===f.editId);
       if(t){savApply(t,-1);t.y=+dv.slice(0,4);t.d=dd;t.cat=catLabel(f);t.memo=$('#memo').value;t.own=f.owner;t.amt=f.type==='이체'?-n:sign*n;t.type=f.type;if(t.added)t.added=f.type!=='이체';t.pay=f.pay;
@@ -1267,7 +1270,7 @@ document.addEventListener('click',e=>{
   else if(a==='pmtype'){S.pmf.name=$('#pmname').value;S.pmf.t=v;S.sheetSeen=true}
   else if(a==='pmadd'){const nm=$('#pmname').value.trim();if(!nm){toast('이름을 입력해 주세요.');return}if(PM.some(x=>x.n===nm)){toast('이미 있는 이름이에요.');return}PM.push(S.pmf.t==='현금'?{n:nm,t:S.pmf.t}:{n:nm,t:S.pmf.t,o:S.pmf.o||'나'});savePM();S.pmf.name='';S.sheetSeen=true;toast(`${nm}을(를) 추가했어요.`);return}
   else if(a==='pmdel'){const x=PM[+v];if(PM.length<=1){toast('하나 이상은 남겨 주세요.');return}PM.splice(+v,1);savePM();S.sheetSeen=true;S.flt.pay=S.flt.pay.filter(n=>PM.some(y=>y.n===n))}
-  else if(a==='fto2'){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;S.form.to=v;S.form.sub=isCard(v)?'카드대금 결제':'내 계좌 간 이체';S.form.cat='이체';S.sheetSeen=true}
+  else if(a==='fto2'){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;S.form.to=v;S.form.sub=isCard(v)?'카드대금 결제':(S.form.sub==='가족 간 이체'?'가족 간 이체':'내 계좌 간 이체');S.form.cat='이체';S.sheetSeen=true}
   else if(a==='openflt'){S.flt.open=true;S.sheetSeen=false}
   else if(a==='closeflt')S.flt.open=false;
   else if(a==='ftypef'){const i=S.flt.types.indexOf(v);if(i<0)S.flt.types.push(v);else S.flt.types.splice(i,1);S.sheetSeen=true}
