@@ -1302,6 +1302,8 @@ function applyCfg(json){
 async function initSync(){
   try{
     const db=await claude.use('db');if(!db)return;
+    /* 공유 저장소에 연결되면 예시 데이터는 모두 비우고, 서버에 저장된 내용만 불러와요 (새 계정은 빈 가계부로 시작) */
+    doWipe();PM.length=0;PM.push(...PM0.filter(x=>x.t==='현금').map(x=>({...x})));
     try{const u=await claude.use('user');if(u&&typeof u.isOwner==='function')ISOWNER=!!(await u.isOwner());AUTOROLE=ISOWNER}catch(e){}
     try{const ov=localStorage.getItem('gk-me');if(ov==='A')ISOWNER=true;else if(ov==='B')ISOWNER=false}catch(e){}
     DBX=db;
