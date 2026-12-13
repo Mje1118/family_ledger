@@ -1208,8 +1208,8 @@ document.addEventListener('click',e=>{
   else if(a==='openpick')S.pick={open:true,main:S.form.cat,adding:null};
   else if(a==='closepick')S.pick.open=false;
   else if(a==='pmain'){S.pick.main=v;S.pick.adding=null}
-  else if(a==='psub'){S.form.cat=S.pick.main;S.form.sub=v;S.pick.open=false;if(S.form.type==='지출'&&S.form.cat==='카드대금'){const b=pmOf(['통장']);if(!b.some(x=>x.n===S.form.pay))S.form.pay=(b[0]||{}).n||'';S.form.inst=0;S.form.instK=1}if(S.form.type==='이체')fixTo(S.form)}
-  else if(a==='pmainonly'){S.form.cat=S.pick.main;S.form.sub='';S.pick.open=false;if(S.form.type==='지출'&&S.form.cat==='카드대금'){const b=pmOf(['통장']);if(!b.some(x=>x.n===S.form.pay))S.form.pay=(b[0]||{}).n||'';S.form.inst=0;S.form.instK=1}}
+  else if(a==='psub'){S.form.cat=S.pick.main;S.form.sub=v;S.pick.open=false;if(S.form.type==='저축·투자')S.form.sav=undefined;if(S.form.type==='지출'&&S.form.cat==='카드대금'){const b=pmOf(['통장']);if(!b.some(x=>x.n===S.form.pay))S.form.pay=(b[0]||{}).n||'';S.form.inst=0;S.form.instK=1}if(S.form.type==='이체')fixTo(S.form)}
+  else if(a==='pmainonly'){S.form.cat=S.pick.main;S.form.sub='';S.pick.open=false;if(S.form.type==='저축·투자')S.form.sav=undefined;if(S.form.type==='지출'&&S.form.cat==='카드대금'){const b=pmOf(['통장']);if(!b.some(x=>x.n===S.form.pay))S.form.pay=(b[0]||{}).n||'';S.form.inst=0;S.form.instK=1}}
   else if(a==='addmain')S.pick.adding='main';
   else if(a==='addsub')S.pick.adding='sub';
   else if(a==='addcancel')S.pick.adding=null;
