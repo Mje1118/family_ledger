@@ -160,8 +160,13 @@ const PAYTYPES={'지출':PMT,'수입':['통장'],'저축·투자':['통장'],'�
 const isCard=n=>(PM.find(x=>x.n===n)||{}).t==='신용카드';
 let CB='결제일';try{const v=localStorage.getItem('gk-cb');if(v==='쓴 날'||v==='결제일')CB=v}catch(e){}
 const isSwipe=t=>t.type==='지출'&&isCard(t.pay), isBill=t=>t.type==='이체'&&isCard(t.to);
-const expAmt=t=>{if(CB==='결제일'){if(isSwipe(t))return 0;if(isBill(t))return -t.amt}return t.type==='지출'?-t.amt:0};
-const calOk=t=>CB==='결제일'?(!isSwipe(t)&&(t.type!=='이체'||isBill(t))):t.type!=='이체';
+const isPayE=t=>t.type==='지출'&&/^카드대금/.test(t.cat||'');
+const expAmt=t=>{if(CB==='결제일'){if(isSwipe(t))return 0;if(isBill(t))return -t.amt}else if(isPayE(t))return 0;return t.type==='지출'?-t.amt:0};
+const calOk=t=>CB==='결제일'?(!isSwipe(t)&&(t.type!=='이체'||isBill(t))):(t.type!=='이체'&&!isPayE(t));
+function syncBill(){const j=CB==='결제일';
+  if(j){const c=PM.filter(x=>x.t==='신용카드').map(x=>x.n);const o={};Object.keys(CAT.지출).forEach(k=>{if(k==='카드대금')return;o[k]=CAT.지출[k]});o['카드대금']=c.length?c:['카드값'];
+    Object.keys(CAT.지출).forEach(k=>delete CAT.지출[k]);Object.assign(CAT.지출,o);CAT.이체['이체']=['내 계좌 간 이체']}
+  else{delete CAT.지출['카드대금'];CAT.이체['이체']=['내 계좌 간 이체','카드대금 결제']}}
 const cardDue=n=>{const used=TX.filter(t=>t.type==='지출'&&t.pay===n).reduce((a,t)=>a-t.amt,0),paid=TX.filter(t=>t.type==='이체'&&t.to===n).reduce((a,t)=>a-t.amt,0);return {used,paid,due:Math.max(0,used-paid)}};
 const defPay=ty=>(pmOf(PAYTYPES[ty])[0]||{}).n||'';
 const S = {tab:'home',owner:'합산',month:12,sheet:false,view:'cal',pie:'지출',day:10,toast:'',stat:'손익',homeOwner:'합산',flt:{open:false,period:'이번 달',from:'',to:'',pay:[],types:[]},pmSheet:false,pmf:{name:'',t:'신용카드'},trend:'월별',goal:12,goalEdit:false,mode:'light',
@@ -221,7 +226,7 @@ function base(k,m,o){
 function totals(m,o){
   let i=base('수입',m,o),e=base('지출',m,o),s=base('저축',m,o);
   for(const t of TX.filter(t=>t.added && yo(t) && Math.floor(md(t.d)/100)===m && (o==='합산'||t.own===o))){
-    if(t.type==='수입')i+=t.amt; else if(t.type==='지출'){if(!(CB==='결제일'&&isSwipe(t)))e-=t.amt;} else if(t.type==='저축·투자')s-=t.amt;
+    if(t.type==='수입')i+=t.amt; else if(t.type==='지출'){if(!(CB==='결제일'&&isSwipe(t))&&!(CB!=='결제일'&&isPayE(t)))e-=t.amt;} else if(t.type==='저축·투자')s-=t.amt;
   }
   if(CB==='결제일')for(const t of TX.filter(t=>!t.added && yo(t) && Math.floor(md(t.d)/100)===m && (o==='합산'||t.own===o))){
     if(isSwipe(t))e+=t.amt; else if(isBill(t))e-=t.amt;
@@ -714,14 +719,15 @@ function openTx(id){const t=TX.find(x=>x.id===id);if(!t)return;const [c,s]=(t.ca
   S.form={type:t.type,cat:c,sub:s||'',owner:t.own,pay:t.pay||'',to:t.to||'',date:ty(t)+'-'+t.d.replace('.','-'),amt:fmt(Math.abs(t.amt)),memo:t.memo||'',inst:0,instK:1,editId:id,sav:t.type==='저축·투자'?(t.sav?t.sav.k+'|'+t.sav.n:''):undefined};
   S.pick={open:false,main:c,adding:null};S.sheet=true;S.sheetSeen=false;S.txOpen=null}
 function payField(f){
-  const isE=f.type==='지출',lab=isE?'결제 수단':f.type==='수입'?'입금 통장':'출금 통장';
+  const isE=f.type==='지출',lab=isE?(/^카드대금/.test(f.cat||'')?'출금 통장':'결제 수단'):f.type==='수입'?'입금 통장':'출금 통장';
   const chip=x=>`<button class="chip ${f.pay===x.n?'on':''}" data-a="fpay" data-v="${x.n}">${x.n}</button>`;
   let body;
-  if(isE){const pt=(PM.find(x=>x.n===f.pay)||{}).t||f.ptype||PMT[0],l=PM.filter(x=>x.t===pt);
+  if(isE&&/^카드대금/.test(f.cat||'')){body=`<div class="chips">${pmOf(['통장']).map(chip).join('')}<button class="chip" data-a="openpm">+ 추가</button></div><p class="sub" style="margin-top:6px">카드값이 빠져나가는 통장을 골라 주세요.</p>`}
+  else if(isE){const pt=(PM.find(x=>x.n===f.pay)||{}).t||f.ptype||PMT[0],l=PM.filter(x=>x.t===pt);
     body=seg(PMT,pt,'fpt')+`<div class="chips" style="margin-top:8px">${l.map(chip).join('')}<button class="chip" data-a="openpm">+ 추가</button></div>${l.length?'':`<p class="sub" style="margin-top:6px">등록된 ${pt}가 없어요. + 추가로 만들어 주세요.</p>`}`}
   else body=`<div class="chips">${pmOf(PAYTYPES[f.type]).map(chip).join('')}<button class="chip" data-a="openpm">+ 추가</button></div>`;
   let ins='';
-  if(isE&&isCard(f.pay)&&!f.editId){const on=+f.inst>=1;
+  if(isE&&isCard(f.pay)&&!f.editId&&!/^카드대금/.test(f.cat||'')){const on=+f.inst>=1;
     ins=`<div class="field"><label>결제 방식</label>${seg(['일시불','할부'],on?'할부':'일시불','finst')}
      ${on?`<div class="chips" style="margin-top:8px">${[2,3,4,5,6,10,12,18,24,36].map(n=>`<button class="chip ${+f.inst===n?'on':''}" data-a="fim" data-v="${n}">${n}개월</button>`).join('')}</div>
      <div style="display:flex;gap:8px;margin-top:8px"><div style="flex:1"><label class="sub" for="finm">할부 개월수</label><input id="finm" class="inp num" style="text-align:left" inputmode="numeric" value="${f.inst||''}"></div><div style="flex:1"><label class="sub" for="fink">이번이 몇 회차</label><input id="fink" class="inp num" style="text-align:left" inputmode="numeric" value="${f.instK||1}"></div></div>
@@ -737,7 +743,7 @@ function Sheet(){
    <div class="field"><label for="fdate">날짜</label><input id="fdate" type="date" class="inp" value="${f.date}"></div>
    <div class="field"><label>누구의 거래인가요?</label>${seg(['공동','나','배우자'],f.owner,'fown')}</div>
    ${f.type==='이체'?`<div class="field"><label>출금 통장</label><div class="chips">${pmOf(['통장']).map(x=>`<button class="chip ${f.pay===x.n?'on':''}" data-a="fpay" data-v="${x.n}">${x.n}</button>`).join('')}</div></div>
-   <div class="field"><label>받는 곳 (통장 또는 카드대금)</label><div class="chips">${pmOf(['통장','신용카드']).map(x=>`<button class="chip ${f.to===x.n?'on':''}" data-a="fto2" data-v="${x.n}">${x.n}${x.t==='신용카드'?' · 카드대금':''}</button>`).join('')}<button class="chip" data-a="openpm">+ 추가</button></div></div>`
+   <div class="field"><label>${CB==='결제일'?'받는 곳 (통장)':'받는 곳 (통장 또는 카드대금)'}</label><div class="chips">${pmOf(CB==='결제일'?['통장']:['통장','신용카드']).map(x=>`<button class="chip ${f.to===x.n?'on':''}" data-a="fto2" data-v="${x.n}">${x.n}${x.t==='신용카드'?' · 카드대금':''}</button>`).join('')}<button class="chip" data-a="openpm">+ 추가</button></div></div>`
    :payField(f)}
    <div class="field"><label for="memo">메모</label><input id="memo" class="inp" placeholder="예: 마트" value="${f.memo}"></div>
    ${isMortCat(catLabel(f))?'<p class="sub">주담대 잔액이 이 금액만큼 자동으로 줄어요.</p>':''}
@@ -990,7 +996,7 @@ function MortSheet(){const t=S.mortT,mp=String(t).startsWith('p:')?propById(Stri
   <p class="sub">은행 앱에서 확인한 잔액을 한 번만 넣으면 돼요. 이 시점부터 가계부에 적는 ‘${d?d.sub:mp?mp.sub:'주담대 원금'}’이 자동으로 빼져요.</p>
   <button class="btn" data-a="savemort">저장</button>${d?`<button class="btn ghost" style="color:var(--neg)" data-a="deldebt">이 부채 삭제</button>`:''}</div></div>`}
 function render(){
-  takeSnap();syncUp();calcMonthly();
+  syncBill();takeSnap();syncUp();calcMonthly();
   const app=$('#app');
   app.className='app'+(S.mode==='dark'?' m-dark':S.mode==='light'?' m-light':'');
   const body={home:Home,ledger:Ledger,stats:Stats,assets:Assets,more:More}[S.tab]();
@@ -1146,8 +1152,8 @@ document.addEventListener('click',e=>{
   else if(a==='openpick')S.pick={open:true,main:S.form.cat,adding:null};
   else if(a==='closepick')S.pick.open=false;
   else if(a==='pmain'){S.pick.main=v;S.pick.adding=null}
-  else if(a==='psub'){S.form.cat=S.pick.main;S.form.sub=v;S.pick.open=false}
-  else if(a==='pmainonly'){S.form.cat=S.pick.main;S.form.sub='';S.pick.open=false}
+  else if(a==='psub'){S.form.cat=S.pick.main;S.form.sub=v;S.pick.open=false;if(S.form.type==='지출'&&S.form.cat==='카드대금'){const b=pmOf(['통장']);if(!b.some(x=>x.n===S.form.pay))S.form.pay=(b[0]||{}).n||'';S.form.inst=0;S.form.instK=1}}
+  else if(a==='pmainonly'){S.form.cat=S.pick.main;S.form.sub='';S.pick.open=false;if(S.form.type==='지출'&&S.form.cat==='카드대금'){const b=pmOf(['통장']);if(!b.some(x=>x.n===S.form.pay))S.form.pay=(b[0]||{}).n||'';S.form.inst=0;S.form.instK=1}}
   else if(a==='addmain')S.pick.adding='main';
   else if(a==='addsub')S.pick.adding='sub';
   else if(a==='addcancel')S.pick.adding=null;
@@ -1444,8 +1450,8 @@ function impBuild(){const I=S.imp;if(!I||!I.rows)return;const R=I.rows,M=I.map;
     else{
       if(kind==='통장'&&tp==='지출'&&/카드/.test(memo)&&!/수수료|연회비/.test(memo)){
         const f=cards.find(c=>{const s=c.n.replace(/카드|체크|통장|뱅크/g,'');return s.length>=2&&memo.includes(s)});
-        if(f){type='이체';cat='이체';sub='카드대금 결제';to=f.n}else{note='카드값이면 이중 집계돼요';on=false}}
-      if(type!=='이체'){const g=impGuess(memo,tp);type=g.type;cat=g.cat;sub=g.sub}}
+        if(f){if(CB==='결제일'){type='지출';cat='카드대금';sub=f.n}else{type='이체';cat='이체';sub='카드대금 결제';to=f.n}}else{note='카드값이면 이중 집계돼요';on=false}}
+      if(type!=='이체'&&cat!=='카드대금'){const g=impGuess(memo,tp);type=g.type;cat=g.cat;sub=g.sub}}
     const mm=('0'+dt.m).slice(-2)+'.'+('0'+dt.d).slice(-2);
     const key=dt.y+'.'+mm+'|'+amt;seen[key]=(seen[key]||0)+1;
     if((ex[key]||0)>=seen[key]){on=false;note=(note?note+' · ':'')+'이미 있는 내역일 수 있어요'}
