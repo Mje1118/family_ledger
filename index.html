@@ -244,6 +244,7 @@ const posBV=q=>q.bv!=null?q.bv:q.qty*(q.buy!=null?q.buy:q.px)*(q.us?1380:1);
 const posVal=q=>q.qty*curPx(q)*(q.us?FX:1);
 let GP=960000,GP_T=0;const gpDon=k=>GP*(k||24)/24;
 const gVal=r=>r.don?r.don*gpDon(r.karat)/10000:r.amt;
+const cashOf=i=>i.amt-((i.pos||[]).reduce((a,q)=>a+posBV(q),0))/10000;
 const iAmt=i=>i.don?gVal(i):(i.pos&&i.pos.length)?i.amt+i.pos.reduce((a,q)=>a+(posVal(q)-posBV(q)),0)/10000:i.amt;
 const ASSET=()=>CATS.map(a=>{const v={공동:0,나:0,배우자:0};if(a.k==='주식')Object.assign(v,stockOwn());else if(a.k==='코인')COINS.forEach(c=>v[c.owner]+=c.qty*c.px/10000);else ITEMS.filter(i=>i.kind===a.k).forEach(i=>v[i.owner]+=iAmt(i));return {...a,v}});
 const KINDS=Object.fromEntries(CATS.map(c=>[c.k,c.k]));
@@ -581,7 +582,7 @@ function Assets(){
   const delb=(t,i,lbl)=>`<button class="icb del" data-a="del" data-t="${t}" data-v="${i}" aria-label="${lbl} 삭제">${TRASH}</button>`;
   const itRow=r=>`<div class="it sb"><div class="l"><b>${r.name}</b><span class="sub">${r.owner}</span></div><span class="num">${fmt(iAmt(r)*10000)}</span>${r.kind==='부동산'?'':delb('ITEMS',ITEMS.indexOf(r),r.name)}</div>`;
   const mini=(k)=>{const isA=ACCT.includes(k), rs=rowsOf(k);
-   const row=r=>`<div class="it${isA?' sr':''}" style="flex-wrap:wrap"><div class="l"><b>${r.name}</b>${isA?(ao==='합산'?`<span class="sub">${r.owner}</span>`:'')+`<span class="num" style="display:block;font-size:17px;font-weight:700;color:var(--fg)">총 ${fmt(iAmt(r)*10000)}원</span>`:`<span class="sub">${r.owner}</span>`}</div>${isA?'':`<span class="num" style="font-weight:700">${fmt(iAmt(r)*10000)}</span>`}${delb('ITEMS',ITEMS.indexOf(r),r.name)}${(r.pos&&r.pos.length)?`<div style="flex-basis:100%;padding:0 0 8px">${r.pos.map((q,qi)=>{const pv=posVal(q),pb=posBV(q),g=pv-pb;return `<div class="row sub sr" data-a="ed" data-t="POS" data-v="${ITEMS.indexOf(r)}" data-k="${qi}" style="font-size:12px;min-height:44px;cursor:pointer"><span style="flex:1;min-width:0"><b style="color:var(--fg);font-weight:600">${q.nm||q.tk}</b><br>${q.tk} · ${q.qty}주 · ${pxs(q,curPx(q))}</span><span style="text-align:right;padding-right:34px"><b class="num" style="color:var(--fg);font-size:15px">${fmt(pv)}원</b><br>${rtn(g,pb?pv/pb*100-100:0)}</span><button class="icb del sm" data-a="delpos" data-v="${ITEMS.indexOf(r)}" data-k="${qi}" aria-label="${q.nm||q.tk} 삭제">${TRASH}</button></div>`}).join('')}</div>`:''}</div>`;
+   const row=r=>`<div class="it${isA?' sr':''}" style="flex-wrap:wrap"><div class="l"><b>${r.name}</b>${isA?(ao==='합산'?`<span class="sub">${r.owner}</span>`:'')+`<span class="num" style="display:block;font-size:17px;font-weight:700;color:var(--fg)">총 ${fmt(iAmt(r)*10000)}원</span>`+(()=>{const c=cashOf(r);return `<span class="sub num" style="display:block;font-size:12px;${c<-0.5?'color:var(--neg)':''}">예수금 ${c<-0.5?'부족 −':''}${fmt(Math.abs(c)*10000)}원</span>`})():`<span class="sub">${r.owner}</span>`}</div>${isA?'':`<span class="num" style="font-weight:700">${fmt(iAmt(r)*10000)}</span>`}${delb('ITEMS',ITEMS.indexOf(r),r.name)}${(r.pos&&r.pos.length)?`<div style="flex-basis:100%;padding:0 0 8px">${r.pos.map((q,qi)=>{const pv=posVal(q),pb=posBV(q),g=pv-pb;return `<div class="row sub sr" data-a="ed" data-t="POS" data-v="${ITEMS.indexOf(r)}" data-k="${qi}" style="font-size:12px;min-height:44px;cursor:pointer"><span style="flex:1;min-width:0"><b style="color:var(--fg);font-weight:600">${q.nm||q.tk}</b><br>${q.tk} · ${q.qty}주 · ${pxs(q,curPx(q))}</span><span style="text-align:right;padding-right:34px"><b class="num" style="color:var(--fg);font-size:15px">${fmt(pv)}원</b><br>${rtn(g,pb?pv/pb*100-100:0)}</span><button class="icb del sm" data-a="delpos" data-v="${ITEMS.indexOf(r)}" data-k="${qi}" aria-label="${q.nm||q.tk} 삭제">${TRASH}</button></div>`}).join('')}</div>`:''}</div>`;
    return `<section class="card" style="padding:8px 16px 4px"><div class="row"><div class="row" style="gap:8px;justify-content:flex-start"><i class="dot" style="background:var(${col(k)})"></i><h2 class="t">${KL(k)}</h2></div>${isA?'':`<b class="num">${fmt(gv(k)*10000)}원</b>`}</div>
      ${rs.length?rs.map(row).join(''):`<p class="sub" style="padding:10px 0">아직 등록된 ${KL(k)}${isA?' 계좌':''}가 없어요.</p>`}
      <div style="padding:4px 0;display:flex;gap:16px">${isA?`<button class="link" data-a="addpos" data-k="${k}">+ 종목 추가</button><button class="link" data-a="addacct" data-k="${k}">+ 계좌 추가</button>`:`<button class="link" data-a="openasset" data-k="${k}">+ ${k} 추가</button>`}</div></section>`};
@@ -863,7 +864,7 @@ function edSave(){edCap();const e=S.ed;
   }else{const q=edNum(e.qty),b=edNum(e.buy);if(!(q>0)||!(b>0)){toast('수량과 매입 단가를 입력해 주세요.');return}
     if(e.t==='HOLD'){const h=HOLD[e.i];h.qty=q;h.buy=b;h.owner=e.owner}
     else if(e.t==='COIN'){const c=COINS[e.i];c.qty=q;c.buy=b;c.owner=e.owner}
-    else{const it=ITEMS[e.i],p=it.pos[e.k],old=posBV(p);p.qty=q;p.buy=b;p.bv=q*b*(p.us?FX:1);it.amt+=Math.round((p.bv-old)/10000)}}
+    else{const it=ITEMS[e.i],p=it.pos[e.k],old=posBV(p);p.qty=q;p.buy=b;p.bv=q*b*(p.us?FX:1)}}
   S.ed=null;toast('수정했어요.')}
 function TabSheet(){return `<div class="sheet-bg" data-a="closetabs"><div class="sheet" role="dialog" aria-label="탭 순서 편집" data-stop="1">
   <div class="row"><h2 class="t" style="font-size:18px">탭 순서 편집</h2><button class="icb" data-a="closetabs" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -1074,7 +1075,7 @@ document.addEventListener('click',e=>{
   else if(a==='del'){const t=b.dataset.t,i=+v,arr={ITEMS,COINS,HOLD}[t],x=arr&&arr[i];if(!x)return;
     const nm=x.name||x.tk;if(!confirm(`‘${nm}’을(를) 삭제할까요?`))return;arr.splice(i,1);toast(`${nm}을(를) 삭제했어요.`);return}
   else if(a==='delpos'){const it=ITEMS[+v],q=it&&it.pos&&it.pos[+b.dataset.k];if(!q)return;if(!confirm(`‘${q.tk}’ 종목을 삭제할까요?`))return;
-    it.amt=Math.max(0,it.amt-Math.round(posBV(q)/10000));it.pos.splice(+b.dataset.k,1);toast(`${q.tk}을(를) 삭제했어요.`);return}
+    it.pos.splice(+b.dataset.k,1);toast(`${q.tk}을(를) 삭제했어요.`);return}
   else if(a==='deldebt'){const d=DEBTS[+S.mortT];if(!d)return;if(!confirm(`‘${d.name}’ 부채를 삭제할까요?`))return;DEBTS.splice(+S.mortT,1);S.mortSheet=false;toast('부채를 삭제했어요.');return}
   else if(a==='txopen'){openTx(v)}
   else if(a==='fsav'){S.form.memo=$('#memo').value;S.form.amt=$('#amt').value;S.form.sav=v;S.sheetSeen=true}
@@ -1233,7 +1234,7 @@ document.addEventListener('click',e=>{
     const px=parseFloat(f.px),qty=parseFloat(f.qty);
     if(!(px>0)||!(qty>0)){toast('매입 단가와 수량을 입력해 주세요.');return}
     if(f.kind){if(f.acct==null){toast('넣을 계좌를 먼저 골라 주세요.');return}
-      const it=ITEMS[f.acct];it.pos=it.pos||[];const bv=qty*px*(e.us?FX:1);it.pos.push({...e,theme:f.theme||guessTheme(e.nm,e.tk),qty,buy:px,px,bv});it.amt+=Math.round(bv/10000);
+      const it=ITEMS[f.acct];it.pos=it.pos||[];const bv=qty*px*(e.us?FX:1);const short=Math.ceil(bv/10000-cashOf(it));if(short>0&&confirm(`이 계좌의 예수금이 ${fmt(Math.max(0,cashOf(it))*10000)}원이라 ${fmt(short*10000)}원 부족해요.\n부족한 만큼을 입금한 것으로 보고 계좌 잔액에 더할까요?\n(취소하면 잔액은 그대로 두고 추가해요)`))it.amt+=short;it.pos.push({...e,theme:f.theme||guessTheme(e.nm,e.tk),qty,buy:px,px,bv});
       S.addStock=false;toast(`${it.name}에 ${e.nm}을(를) 추가했어요.`);refreshQuotes(false);return}
     HOLD.push({...e,theme:f.theme||guessTheme(e.nm,e.tk),qty,buy:px,px,owner:f.owner||'나'});S.addStock=false;toast(`${e.nm}을(를) 추가했어요.`);refreshQuotes(false);return;
   }
