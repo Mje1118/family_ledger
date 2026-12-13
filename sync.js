@@ -77,7 +77,8 @@ function forgotView(em,msg,done){
   $('#go').onclick=async()=>{const e=$('#em').value.trim();if(!e){$('.er').textContent='이메일을 입력해 주세요.';return}
     $('#go').disabled=true;
     try{const r=await fetch(U+'/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',headers:{apikey:K,'Content-Type':'application/json'},body:JSON.stringify({email:e})});
-      if(!r.ok){const m=await errMsg(r);throw new Error(/rate limit|security purposes|too many/i.test(m)?'잠시 뒤에 다시 시도해 주세요. (메일은 짧은 시간에 여러 번 보낼 수 없어요)':ko(m))}
+      if(!r.ok){const m=await errMsg(r);const sec=(String(m).match(/after (\d+) seconds/)||[])[1];
+        throw new Error(sec?`보안을 위해 ${sec}초 뒤에 다시 눌러 주세요.`:/email rate limit/i.test(m)?'메일 발송 한도(시간당 제한)를 넘었어요. 1시간쯤 뒤에 다시 시도하거나, 메일 서버 설정이 필요해요.':/rate limit|too many/i.test(m)?'요청이 너무 많아요. 잠시 뒤에 다시 시도해 주세요. ('+m+')':ko(m))}
       forgotView(e,'',true)}catch(x){forgotView(e,x.message)}}
 }
 function resetView(tok,msg){
