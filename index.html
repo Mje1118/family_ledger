@@ -574,7 +574,7 @@ function Assets(){
   const total=items.reduce((a,b)=>a+b.v,0)*10000, debt=debtsOf(ao).reduce((a,d)=>a+dNow(d),0)*10000+mortAll(ao)*10000;
   const shown=PROPS.filter(p=>pShare(p,ao)>0), ratio=shown.length;
   const mort=mortAll(ao)*10000, now=shown.reduce((a,p)=>a+p.now*pShare(p,ao),0)*10000, buy=shown.reduce((a,p)=>a+p.buy*pShare(p,ao),0)*10000;
-  const sv=HOLD.reduce((a,h)=>a+val(h),0), sc=HOLD.reduce((a,h)=>a+cost(h),0);
+  const HL=HOLD.filter(h=>ao==='합산'||h.owner===ao);const sv=HL.reduce((a,h)=>a+val(h),0), sc=HL.reduce((a,h)=>a+cost(h),0);
   const th={};HOLD.filter(h=>ao==='합산'||h.owner===ao).forEach(h=>{const k=thOf(h);th[k]=(th[k]||0)+val(h)});
   ITEMS.filter(i=>ACCT.includes(i.kind)&&(ao==='합산'||i.owner===ao)).forEach(i=>(i.pos||[]).forEach(q=>{const k=thOf(q);th[k]=(th[k]||0)+posVal(q)}));
   const thItems=Object.entries(th).filter(([k,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([k,v],i)=>({k,v,c:'--c'+(i%11+1)}));
@@ -623,7 +623,7 @@ function Assets(){
    <div class="row" style="padding:2px 0 10px;border-bottom:1px solid var(--line2)"><span class="sub">총자산</span><b class="num">${fmt(total)}원</b></div>
    ${A.filter(g=>own(ao,g.v)>0).map(g=>{const v=own(ao,g.v),isG=g.k==='금',op=!!S.open[g.k]&&!isG;
      let rows='';
-     if(g.k==='주식') rows=ao==='합산'?HOLD.map(h=>`<div class="it sb"><div class="l"><b>${h.nm||h.tk}</b><span class="sub">${h.qty}주${h.owner?' · '+h.owner:''}</span></div><span class="num">${fmt(val(h))}</span>${delb('HOLD',HOLD.indexOf(h),h.tk)}</div>`).join(''):`<div class="it sb"><span class="sub">종목별 내역은 합산 보기에서 볼 수 있어요.</span></div>`;
+     if(g.k==='주식') rows=HOLD.filter(h=>ao==='합산'||h.owner===ao).map(h=>`<div class="it sb"><div class="l"><b>${h.nm||h.tk}</b><span class="sub">${h.qty}주${h.owner?' · '+h.owner:''}</span></div><span class="num">${fmt(val(h))}</span>${delb('HOLD',HOLD.indexOf(h),h.tk)}</div>`).join('');
      else if(g.k==='코인') rows=coinsOf().map(c=>`<div class="it sb"><div class="l"><b>${c.tk} · ${c.nm}</b><span class="sub">${c.owner}</span></div><span class="num">${fmt(c.qty*c.px)}</span>${delb('COINS',COINS.indexOf(c),c.tk)}</div>`).join('');
      else rows=rowsOf(g.k).map(itRow).join('');
      if(g.k==='부동산') rows+=`<div class="it sb"><span>주담대</span><span class="num neg">−${fmt(mort)}</span></div><div class="it sb"><b>대출 뺀 금액</b><b class="num pos">${fmt(now-mort)}</b></div><div style="padding:2px 0 6px"><button class="link" data-a="gosub" data-v="부동산">부동산 자세히 보기</button></div>`;
@@ -651,10 +651,9 @@ function Assets(){
     body+=`<button class="btn ${shown.length?'ghost':''}" data-a="openprop">+ 부동산 추가</button>`;
   } else if(sub==='주식'){
     body=groupTop('주식·연금',['주식','ISA','연금저축','IRP'],thItems)
-     +(ao==='합산'?`<section class="card"><div class="row" style="margin-bottom:6px"><div><div class="row" style="gap:8px;justify-content:flex-start"><i class="dot" style="background:var(--c2)"></i><h2 class="t">주식</h2></div><div class="sub">환율 ${fmt(FX)}원 · ${QT_T?'시세 '+new Date(QT_T).toTimeString().slice(0,5)+' 기준':(QT_ERR||'시세 불러오는 중…')}</div></div><div style="display:flex;gap:12px"><button class="link" data-a="qrefresh">새로고침</button><button class="link" data-a="addstock">+ 종목 추가</button></div></div>
+     +(`<section class="card"><div class="row" style="margin-bottom:6px"><div><div class="row" style="gap:8px;justify-content:flex-start"><i class="dot" style="background:var(--c2)"></i><h2 class="t">주식</h2></div><div class="sub">환율 ${fmt(FX)}원 · ${QT_T?'시세 '+new Date(QT_T).toTimeString().slice(0,5)+' 기준':(QT_ERR||'시세 불러오는 중…')}</div></div><div style="display:flex;gap:12px"><button class="link" data-a="qrefresh">새로고침</button><button class="link" data-a="addstock">+ 종목 추가</button></div></div>
    <p class="num" style="font-size:20px;font-weight:700">${fmt(sv)}원</p><p style="font-size:13px;margin-bottom:12px">${rtn(sv-sc,sc?(sv/sc-1)*100:0)}</p>
-   ${HOLD.map(h=>{const g=val(h)-cost(h),cp=curPx(h);return `<div class="it sr" data-a="ed" data-t="HOLD" data-v="${HOLD.indexOf(h)}" data-k="" style="cursor:pointer"><div class="l"><b>${h.nm||h.tk}</b><span class="sub">${h.tk} · ${h.qty}주 · ${pxs(h,cp)}</span><span class="sub"><button class="link" style="min-height:0;padding:0;font-size:12px" data-a="cyc" data-v="${HOLD.indexOf(h)}" aria-label="섹터 바꾸기">섹터 · ${thOf(h)} ›</button></span></div><div class="rt"><div class="num" style="font-weight:700;font-size:16px;color:var(--fg)">${fmt(val(h))}원</div><div style="font-size:12px">${rtn(g,pct(val(h),cost(h)))}</div></div>${delb('HOLD',HOLD.indexOf(h),h.nm||h.tk)}</div>`}).join('')}</section>`
-     :`<section class="card"><div class="row"><div class="row" style="gap:8px;justify-content:flex-start"><i class="dot" style="background:var(--c2)"></i><h2 class="t">주식</h2></div><b class="num">${fmt(gv('주식')*10000)}원</b></div><p class="sub" style="padding-top:6px">종목별 내역은 합산 보기에서 볼 수 있어요.</p></section>`)
+   ${HL.length?'':`<p class="sub" style="padding:8px 0">${ao==='합산'?'등록된 종목이 없어요.':ao+'의 종목이 없어요. + 종목 추가로 넣어 주세요.'}</p>`}${HL.map(h=>{const g=val(h)-cost(h),cp=curPx(h);return `<div class="it sr" data-a="ed" data-t="HOLD" data-v="${HOLD.indexOf(h)}" data-k="" style="cursor:pointer"><div class="l"><b>${h.nm||h.tk}</b><span class="sub">${h.tk} · ${h.qty}주 · ${pxs(h,cp)}</span><span class="sub"><button class="link" style="min-height:0;padding:0;font-size:12px" data-a="cyc" data-v="${HOLD.indexOf(h)}" aria-label="섹터 바꾸기">섹터 · ${thOf(h)} ›</button></span></div><div class="rt"><div class="num" style="font-weight:700;font-size:16px;color:var(--fg)">${fmt(val(h))}원</div><div style="font-size:12px">${rtn(g,pct(val(h),cost(h)))}</div></div>${delb('HOLD',HOLD.indexOf(h),h.nm||h.tk)}</div>`}).join('')}</section>`)
      +mini('ISA')+mini('연금저축')+mini('IRP');
   } else if(sub==='코인'){
     const cs=coinsOf(), cv=cs.reduce((a,c)=>a+c.qty*c.px,0), cc=cs.reduce((a,c)=>a+c.qty*c.buy,0);
@@ -793,6 +792,7 @@ function shortNm(n){if(!n)return n;let s=String(n);
   s=s.replace(/,?\s*(Series\s*\d+|Inc\.?|Corp\.?|Corporation|Ltd\.?|Co\.?)\s*$/i,'').replace(/\s+/g,' ').trim();
   return s||String(n)}
 const THEMES=['반도체','IT·플랫폼','지수ETF','배당','채권','금·원자재','2차전지','바이오·헬스','금융','기타'];
+const allTh=()=>{const o=[...THEMES];const add=x=>{const t=x&&x.theme;if(t&&!o.includes(t))o.splice(o.length-1,0,t)};HOLD.forEach(add);ITEMS.forEach(i=>(i.pos||[]).forEach(add));if(S.stockForm)add(S.stockForm);return o};
 function guessTheme(nm,tk){const s=(nm||'')+' '+(tk||'');
   const R=[[/배당|SCHD|DIVIDEND|JEPI|JEPQ|커버드콜/i,'배당'],[/채권|국채|TLT|BND|AGG|BOND|머니마켓|KOFR|CD금리/i,'채권'],[/금현물|골드|GOLD|GLD|원유|원자재|구리/i,'금·원자재'],[/2차전지|배터리|LG에너지|에코프로|포스코퓨처엠|삼성SDI/i,'2차전지'],[/반도체|삼성전자|하이닉스|엔비디아|NVDA|SOXX|SMH|TSMC|브로드컴|AVGO|\bAMD\b|마이크론/i,'반도체'],[/바이오|제약|헬스케어|셀트리온/i,'바이오·헬스'],[/금융|은행|KB금융|신한지주|하나금융|보험|증권/i,'금융'],[/S&P|나스닥|NASDAQ|QQQ|\bVOO\b|\bSPY\b|\bIVV\b|코스피|KOSPI|KODEX 200|다우|TOTAL|전세계|MSCI|지수/i,'지수ETF'],[/애플|AAPL|마이크로소프트|MSFT|구글|GOOG|아마존|AMZN|메타|META|네이버|카카오|테슬라|TSLA|소프트웨어|\bAI\b/i,'IT·플랫폼']];
   for(const [re,t] of R)if(re.test(s))return t;return '기타'}
@@ -826,7 +826,7 @@ function StockSheet(){const s=S.stockForm,sel=s.sel;
    <button class="link" data-a="smanual">직접 입력하기</button>`}
   ${(sel||s.manual)?`<div class="field"><label for="px">매입 단가 (${(sel?sel.us:!/^\d{6}$/.test((s.tk||'').trim()))?'달러':'원'})</label><input id="px" class="inp num" inputmode="decimal" placeholder="0" value="${s.px||''}"></div>
   <div class="field"><label for="qty">수량</label><input id="qty" class="inp num" inputmode="decimal" placeholder="0" value="${s.qty||''}"></div>
-  <div class="field"><label>섹터</label><div class="chips">${THEMES.map(t=>`<button class="chip ${(s.theme||guessTheme(sel?sel.name:s.nm,sel?sel.tk:s.tk))===t?'on':''}" data-a="sth" data-v="${t}">${t}</button>`).join('')}</div></div>
+  <div class="field"><label>섹터</label><div class="chips">${allTh().map(t=>`<button class="chip ${(s.theme||guessTheme(sel?sel.name:s.nm,sel?sel.tk:s.tk))===t?'on':''}" data-a="sth" data-v="${t}">${t}</button>`).join('')}<button class="chip" data-a="sthnew">+ 직접 추가</button></div></div>
   ${s.kind?'':`<div class="field"><label>소유자</label>${seg(['나','배우자'],s.owner||'나','sown')}</div>`}
   <p class="sub">현재가와 수익률은 시세 서버에서 자동으로 가져와요. 저장하면 바로 반영돼요.</p>
   <button class="btn" data-a="savestock">저장</button>`:''}</div></div>`}
@@ -1096,7 +1096,8 @@ document.addEventListener('click',e=>{
   else if(a==='txdelg'){const t0=TX.find(t=>t.id===S.txOpen);if(!t0||!t0.inst){S.txOpen=null;return}const gs=TX.filter(t=>t.inst&&t.inst.g===t0.inst.g);if(!confirm('이 할부의 '+gs.length+'건을 모두 삭제할까요?'))return;
     gs.forEach(t=>{const i=TX.indexOf(t);if(i>=0)TX.splice(i,1);if(t.id){DEL.add(t.id);try{const d=DBX&&DBX.doc('tx/'+t.id);if(d&&d.delete)d.delete().catch(()=>{})}catch(e){}}});S.txOpen=null;toast('할부 '+gs.length+'건을 삭제했어요.');return}
   else if(a==='stkv'){S.stkv=v}
-  else if(a==='cyc'){const x=HOLD[+v];if(x){const i=THEMES.indexOf(thOf(x));x.theme=THEMES[(i+1)%THEMES.length]}}
+  else if(a==='cyc'){const x=HOLD[+v];if(x){const cur=thOf(x),n=prompt('섹터 이름을 입력하세요. 새 이름을 쓰면 직접 만든 섹터가 돼요.\n\n선택 가능: '+allTh().join(', '),cur);if(n===null)return;const t=n.trim().slice(0,12);if(!t)return;x.theme=t}}
+  else if(a==='sthnew'){sfCap();const n=prompt('새 섹터 이름 (예: 리츠, 방산, 로봇)');const t=(n||'').trim().slice(0,12);if(!t)return;S.stockForm.theme=t}
   else if(a==='sth'){sfCap();S.stockForm.theme=v}
   else if(a==='sown'){sfCap();S.stockForm.owner=v}
   else if(a==='qrefresh'){refreshQuotes(true);return}
