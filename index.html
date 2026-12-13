@@ -163,6 +163,8 @@ const isSwipe=t=>t.type==='지출'&&isCard(t.pay), isBill=t=>t.type==='이체'&&
 const isPayE=t=>t.type==='지출'&&/^카드대금/.test(t.cat||'');
 const expAmt=t=>{if(CB==='결제일'){if(isSwipe(t))return 0;if(isBill(t))return -t.amt}else if(isPayE(t))return 0;return t.type==='지출'?-t.amt:0};
 const calOk=t=>CB==='결제일'?(!isSwipe(t)&&(t.type!=='이체'||isBill(t))):(t.type!=='이체'&&!isPayE(t));
+const usShort=(n,tk,us)=>us&&tk&&(!n||n.length>12||/[a-z]{3,}.*\s/i.test(n)&&n.length>10)?tk:n;
+function fixNames(){let c=0;const f=x=>{if(x&&x.us&&x.tk){const n=usShort(x.nm,x.tk,true);if(n!==x.nm){x.nm=n;c++}}};HOLD.forEach(f);ITEMS.forEach(i=>(i.pos||[]).forEach(f));return c}
 function syncBill(){const j=CB==='결제일';
   if(j){const c=PM.filter(x=>x.t==='신용카드').map(x=>x.n);const o={};Object.keys(CAT.지출).forEach(k=>{if(k==='카드대금')return;o[k]=CAT.지출[k]});o['카드대금']=c.length?c:['카드값'];
     Object.keys(CAT.지출).forEach(k=>delete CAT.지출[k]);Object.assign(CAT.지출,o);CAT.이체['이체']=['내 계좌 간 이체']}
@@ -804,7 +806,7 @@ async function refreshQuotes(manual,extra){
   try{const r=await GK.fn('hyper-api',{kind:'quote',syms:[...syms]});const qs=r.quotes;
     if(!qs)throw new Error('OLD');
     Object.keys(qs).forEach(k=>{QT[k]=qs[k]});
-    const fixNm=x=>{const q=QT[symOf(x)];let n=x.nm;if(q&&q.name&&(!n||n===x.tk||/^[0-9A-Z]{6}$/.test(n))&&q.name!==symOf(x))n=q.name;n=shortNm(n);if(n&&n!==x.nm){x.nm=n;return 1}return 0};
+    const fixNm=x=>{const q=QT[symOf(x)];let n=x.nm;if(q&&q.name&&(!n||(n===x.tk&&!x.us)||/^[0-9A-Z]{6}$/.test(n)&&!x.us)&&q.name!==symOf(x))n=q.name;n=shortNm(n);if(x.us)n=usShort(n,x.tk,true);if(n&&n!==x.nm){x.nm=n;return 1}return 0};
     let ch=0;HOLD.forEach(x=>{ch+=fixNm(x)});ITEMS.forEach(i=>(i.pos||[]).forEach(x=>{ch+=fixNm(x)}));if(qs['KRW=X']&&qs['KRW=X'].p>500)FX=qs['KRW=X'].p;if(qs['GC=F']&&qs['GC=F'].p>100&&FX>500){GP=Math.round(qs['GC=F'].p*FX/31.1035*3.75/100)*100;GP_T=Date.now()}QT_T=Date.now();QT_ERR='';
     if(manual){const miss=[...syms].filter(x=>x!=='KRW=X'&&x!=='GC=F'&&!qs[x]);toast(miss.length?`${miss.length}개 종목 시세를 못 가져왔어요.`:'시세를 갱신했어요.')}
   }catch(e){QT_ERR=e.message==='NOFN'?'시세 서버가 아직 준비되지 않았어요':'시세를 불러오지 못했어요 (함수를 최신 코드로 다시 배포했는지 확인해 주세요)';if(manual)toast(QT_ERR)}
@@ -996,7 +998,7 @@ function MortSheet(){const t=S.mortT,mp=String(t).startsWith('p:')?propById(Stri
   <p class="sub">은행 앱에서 확인한 잔액을 한 번만 넣으면 돼요. 이 시점부터 가계부에 적는 ‘${d?d.sub:mp?mp.sub:'주담대 원금'}’이 자동으로 빼져요.</p>
   <button class="btn" data-a="savemort">저장</button>${d?`<button class="btn ghost" style="color:var(--neg)" data-a="deldebt">이 부채 삭제</button>`:''}</div></div>`}
 function render(){
-  syncBill();takeSnap();syncUp();calcMonthly();
+  syncBill();fixNames();takeSnap();syncUp();calcMonthly();
   const app=$('#app');
   app.className='app'+(S.mode==='dark'?' m-dark':S.mode==='light'?' m-light':'');
   const body={home:Home,ledger:Ledger,stats:Stats,assets:Assets,more:More}[S.tab]();
@@ -1244,7 +1246,7 @@ document.addEventListener('click',e=>{
   else if(a==='closestock')S.addStock=false;
   else if(a==='savestock'){sfCap();const f=S.stockForm;
     let e;
-    if(f.sel){e={tk:f.sel.tk,nm:f.sel.name,sym:f.sel.sym,us:f.sel.us}}
+    if(f.sel){e={tk:f.sel.tk,nm:usShort(shortNm(f.sel.name),f.sel.tk,f.sel.us),sym:f.sel.sym,us:f.sel.us}}
     else if(f.manual){const tk=(f.tk||'').trim().toUpperCase();if(!tk){toast('티커를 입력해 주세요.');return}e={tk,nm:(f.nm||'').trim()||tk,sym:/^\d{6}$/.test(tk)?tk+'.KS':tk,us:!/^\d{6}$/.test(tk)}}
     else{toast('종목을 검색해서 골라 주세요.');return}
     const px=parseFloat(f.px),qty=parseFloat(f.qty);
