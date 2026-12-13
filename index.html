@@ -1327,7 +1327,7 @@ function doWipe(){
   zeroBase();TX.length=0;ITEMS.length=0;COINS.length=0;HOLD.length=0;DEBTS.length=0;
   PROPS.length=0;
 }
-const cfgNow=()=>JSON.stringify({v:2,ITEMS:cOwn(ITEMS),COINS:cOwn(COINS),HOLD:cOwn(HOLD),PROPS,DEBTS:cOwn(DEBTS),PM,CB,SN,W:WIPED?1:0});
+const cfgNow=()=>JSON.stringify({v:2,ITEMS:cOwn(ITEMS),COINS:cOwn(COINS),HOLD:cOwn(HOLD),PROPS,DEBTS:cOwn(DEBTS),PM:PM.map(x=>x.o?{...x,o:canon(x.o)}:x),CB,SN,W:WIPED?1:0});
 const txj=t=>{const r={...t,own:canon(t.own),v:2};delete r._j;return JSON.stringify(r)};
 function syncUp(){
   TX.forEach(t=>{if(!t.id){t.id='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);t.ord=Math.max(0,...TX.map(x=>x.ord||0))+1}});
@@ -1346,7 +1346,7 @@ const softRender=()=>{const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SEL
 function applyCfg(json){
   try{const o=JSON.parse(json),rp=(a,n)=>{a.length=0;a.push(...(n||[]))};
     const toRel=a=>(a||[]).map(x=>({...x,owner:o.v===2?rel(x.owner):rel(legacy(x.owner))}));
-    rp(ITEMS,toRel(o.ITEMS));rp(COINS,toRel(o.COINS));rp(HOLD,toRel(o.HOLD));rp(DEBTS,toRel(o.DEBTS));rp(PM,o.PM);if(o.SN&&typeof o.SN==='object'){for(const k of Object.keys(o.SN)){if(!SN[k]||(o.SN[k].u||'')>=(SN[k].u||''))SN[k]=o.SN[k]}}if(o.W&&!WIPED)zeroBase();if(o.CB==='쓴 날'||o.CB==='결제일')CB=o.CB;
+    rp(ITEMS,toRel(o.ITEMS));rp(COINS,toRel(o.COINS));rp(HOLD,toRel(o.HOLD));rp(DEBTS,toRel(o.DEBTS));rp(PM,(o.PM||[]).map(x=>x.o?{...x,o:rel(legacy(x.o))}:x));if(o.SN&&typeof o.SN==='object'){for(const k of Object.keys(o.SN)){if(!SN[k]||(o.SN[k].u||'')>=(SN[k].u||''))SN[k]=o.SN[k]}}if(o.W&&!WIPED)zeroBase();if(o.CB==='쓴 날'||o.CB==='결제일')CB=o.CB;
     PROPS.length=0;
     if(Array.isArray(o.PROPS))PROPS.push(...o.PROPS);
     else if(o.PROP&&o.PROP.name){PROPS.push({...o.PROP,id:'p1',sub:'주담대 원금',isub:'주담대 이자',link:{on:false,apt:'',area:0,upd:''},trades:[]})}
