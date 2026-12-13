@@ -38,7 +38,7 @@ async function loadMember(){
   try{const c=await raw('/rest/v1/rpc/my_code',{method:'POST',body:'{}'});if(c.ok)CODE=await c.json()}catch(e){}
   return true;
 }
-async function rpc(fn,args){const r=await raw('/rest/v1/rpc/'+fn,{method:'POST',body:JSON.stringify(args||{})});if(!r.ok)throw new Error(ko(await errMsg(r)));return r.json()}
+async function rpc(fn,args){const r=await raw('/rest/v1/rpc/'+fn,{method:'POST',body:JSON.stringify(args||{})});if(!r.ok)throw new Error(ko(await errMsg(r)));const t=await r.text();try{return t?JSON.parse(t):null}catch(e){return null}}
 
 /* ---------- 화면 ---------- */
 const css=`#gk-gate{position:fixed;inset:0;z-index:9999;background:#F5F6F8;color:#14181F;display:flex;align-items:center;justify-content:center;padding:24px;font-family:'Noto Sans KR',system-ui,sans-serif}
