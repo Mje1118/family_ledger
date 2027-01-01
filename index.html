@@ -172,8 +172,10 @@ function syncBill(){const j=CB==='결제일';
   else{delete CAT.지출['카드대금'];CAT.이체['이체']=XSUBS()}}
 const cardDue=n=>{const used=TX.filter(t=>t.type==='지출'&&t.pay===n).reduce((a,t)=>a-t.amt,0),paid=TX.filter(t=>t.type==='이체'&&t.to===n).reduce((a,t)=>a-t.amt,0);return {used,paid,due:Math.max(0,used-paid)}};
 const defPay=ty=>(pmOf(PAYTYPES[ty])[0]||{}).n||'';
-const S = {tab:'home',owner:'합산',month:12,sheet:false,view:'cal',pie:'지출',day:10,toast:'',stat:'손익',homeOwner:'합산',flt:{open:false,period:'이번 달',from:'',to:'',pay:[],types:[]},pmSheet:false,pmf:{name:'',t:'신용카드'},trend:'월별',goal:12,goalEdit:false,mode:'light',
-  year:2026, form:{type:'지출',cat:'식비',sub:'장보기',owner:'공동',pay:'국민 체크',to:'카카오뱅크',date:'2026-12-10',amt:'',memo:''}, pick:{open:false,main:'식비',adding:null}, addStock:false, sub:'종합', assetSheet:false, open:{'현금':true}, af:{kind:'현금',owner:'나',amt:'',name:''}, stockForm:{tk:'',px:'',qty:''}, acctSheet:false, acf:{kind:'ISA',owner:'나',name:'',amt:''}, linkSheet:false, lf:{sgg:'',cx:'',area:''}};
+const NOW=(()=>{const d=new Date(Date.now()+9*3600e3);return{y:d.getUTCFullYear(),m:d.getUTCMonth()+1,d:d.getUTCDate(),v:d.getUTCFullYear()*10000+(d.getUTCMonth()+1)*100+d.getUTCDate(),iso:d.toISOString().slice(0,10)}})();
+const ymdAgo=n=>{const d=new Date(Date.UTC(NOW.y,NOW.m-1,NOW.d-n));return d.getUTCFullYear()*10000+(d.getUTCMonth()+1)*100+d.getUTCDate()};
+const S = {tab:'home',owner:'합산',month:NOW.m,sheet:false,view:'cal',pie:'지출',day:NOW.d,toast:'',stat:'손익',homeOwner:'합산',flt:{open:false,period:'이번 달',from:'',to:'',pay:[],types:[]},pmSheet:false,pmf:{name:'',t:'신용카드'},trend:'월별',goal:12,goalEdit:false,mode:'light',
+  year:NOW.y, form:{type:'지출',cat:'식비',sub:'장보기',owner:'공동',pay:'국민 체크',to:'카카오뱅크',date:NOW.iso,amt:'',memo:''}, pick:{open:false,main:'식비',adding:null}, addStock:false, sub:'종합', assetSheet:false, open:{'현금':true}, af:{kind:'현금',owner:'나',amt:'',name:''}, stockForm:{tk:'',px:'',qty:''}, acctSheet:false, acf:{kind:'ISA',owner:'나',name:'',amt:''}, linkSheet:false, lf:{sgg:'',cx:'',area:''}};
 try{const m=localStorage.getItem('gk-mode'); if(m) S.mode=m;}catch(e){}
 const TABS0=['종합','부동산','주식','현금','금','코인'];
 S.tabs=TABS0.slice();
@@ -384,7 +386,7 @@ function calView(){
   for(let d=1;d<=n;d++){
     const day=mine.filter(t=>t.d===key(d)&&calOk(t));
     const inc=day.filter(t=>t.amt>0).reduce((a,t)=>a+t.amt,0), exp=day.filter(t=>t.amt<0).reduce((a,t)=>a+t.amt,0);
-    const today=S.year===2026&&m===12&&d===10, fut=S.year>2026||(S.year===2026&&m===12&&d>10);
+    const dv=S.year*10000+m*100+d,today=dv===NOW.v,fut=dv>NOW.v;
     cells+=`<button class="dy${today?' today':''}${S.day===d?' sel':''}${fut?' fut':''}" data-a="day" data-v="${d}" aria-label="${m}월 ${d}일"><b>${d}</b>${inc?`<span class="p">${short(inc)}</span>`:''}${exp?`<span class="m">${short(exp)}</span>`:''}</button>`;
   }
   const sel=mine.filter(t=>t.d===key(S.day));
@@ -404,8 +406,8 @@ function fltList(){
     if(f.pay.length&&!(f.pay.includes(t.pay)||(t.to&&f.pay.includes(t.to))))return false;
     const v=ty(t)*10000+md(t.d);
     if(f.period==='이번 달')return yo(t)&&Math.floor(md(t.d)/100)===S.month;
-    if(f.period==='최근 7일')return v>=20261204&&v<=20261210;
-    if(f.period==='최근 30일')return v>=20261111&&v<=20261210;
+    if(f.period==='최근 7일')return v>=ymdAgo(6)&&v<=NOW.v;
+    if(f.period==='최근 30일')return v>=ymdAgo(29)&&v<=NOW.v;
     if(f.period==='직접'){const a=dstr(f.from),b=dstr(f.to);return (a==null||v>=a)&&(b==null||v<=b)}
     return true;
   });
@@ -465,9 +467,9 @@ function takeSnap(){try{
   SN[ym]={u:today,합산:assetSnapOf('합산'),나:assetSnapOf('나'),배우자:assetSnapOf('배우자')};
 }catch(e){}}
 const snapAt=(y,m,o)=>{const ym=y+'-'+String(m).padStart(2,'0');const s=SN[ym];if(s&&s[o==='공동'?'합산':o])return {...s[o==='공동'?'합산':o],ex:false};
-  if(o==='합산'||o==='공동'){/* 예시 추이(총자산만) */ if(y===2026&&trendM[m-1]>0&&m<12)return {t:trendM[m-1]*1e7,d:0,c:{},ex:true}}return null};
+  if(o==='합산'||o==='공동'){/* 예시 추이(총자산만) */ if(y===NOW.y&&trendM[m-1]>0&&(y>NOW.y||m<NOW.m))return {t:trendM[m-1]*1e7,d:0,c:{},ex:true}}return null};
 function snapYearEnd(y,o){for(let m=12;m>=1;m--){const s=snapAt(y,m,o);if(s&&!s.ex)return s}
-  if((o==='합산'||o==='공동')&&y>=2022&&y<=2026&&trendY[y-2022]>0)return {t:trendY[y-2022]*1e7,d:0,c:{},ex:true};return null}
+  if((o==='합산'||o==='공동')&&y>=NOW.y-4&&y<NOW.y&&trendY[y-(NOW.y-4)]>0)return {t:trendY[y-(NOW.y-4)]*1e7,d:0,c:{},ex:true};return null}
 
 /* 선 그래프: series=[{n,c,p:[값|null...],dash?}], labels=x축 라벨(전체 개수 기준 일부만 표시) */
 function lineChart(series,labels,fmtv){
@@ -606,7 +608,7 @@ function Assets(){
   const tabs=`<div class="utabs" role="tablist" aria-label="자산 종류">${S.tabs.map(t=>`<button role="tab" aria-selected="${t===sub}" class="${t===sub?'on':''}" data-a="sub" data-v="${t}">${t}</button>`).join('')}</div>`;
   let body='';
   if(sub==='종합'){
-    const tr=(S.trend==='월별'?trendM:trendY).map((v,i,arr)=>i===arr.length-1?total/1e8:v/10), lab=S.trend==='월별'?tr.map((_,i)=>i+1+'월'):['2022','2023','2024','2025','2026'];
+    const tr=(S.trend==='월별'?trendM:trendY).map((v,i,arr)=>i===arr.length-1?total/1e8:v/10), lab=S.trend==='월별'?tr.map((_,i)=>i+1+'월'):[0,1,2,3,4].map(i=>String(NOW.y-4+i));
     const G=S.goal, mn=Math.min(...tr)*.96, mx=Math.max(...tr,G), W=326,Hh=110, gy=24+(1-(G-mn)/(mx-mn))*(Hh-34), cur=total/1e8, left=Math.max(0,G-cur), pct=Math.min(100,Math.round(cur/G*100));
     const pts=tr.map((v,i)=>[8+i*(W-16)/(tr.length-1),24+(1-(v-mn)/(mx-mn))*(Hh-34)]);
     body=`<section class="card"><div class="sub">순자산</div><p class="num" style="font-size:28px;font-weight:700">${fmt(total-debt)}원</p>
@@ -641,7 +643,7 @@ function Assets(){
    <p class="sub" style="padding:6px 0 8px">원금을 갚으면 가계부 ‘저축·투자 › 대출상환’에 적어요. 잔액이 자동으로 줄어요.</p></section>`;
   } else if(sub==='부동산'){
     const card=p=>{const sh=pShare(p,ao),pn=p.now*sh*1e4,pb=p.buy*sh*1e4,pm=mortNowP(p)*sh*1e4;
-      const pd=(p.date||'').match(/(\d{4})\D?(\d{1,2})/),up=p.buy>0?(p.now/p.buy-1)*100:0,gain=pn-pb,mo=pd?Math.max(0,(2026-+pd[1])*12+(12-+pd[2])):0,ltv=pn?pm/pn*100:0;
+      const pd=(p.date||'').match(/(\d{4})\D?(\d{1,2})/),up=p.buy>0?(p.now/p.buy-1)*100:0,gain=pn-pb,mo=pd?Math.max(0,(NOW.y-+pd[1])*12+(NOW.m-+pd[2])):0,ltv=pn?pm/pn*100:0;
       const nm=p.name+(p.dong?' '+p.dong+'동':'')+(p.ho?' '+p.ho+'호':'');
       return `<section class="card" style="position:relative"><div class="row"><div style="min-width:0;flex:1"><div class="sub">${p.rk||'자가'}${ao==='합산'?'':' · '+ao+' 몫'}</div><button class="link" style="min-height:28px;padding:0;text-align:left;font-size:15px;font-weight:700;color:var(--fg);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block" data-a="propdet" data-v="${p.id}" aria-expanded="${!!(S.pdet&&S.pdet[p.id])}">${p.name} <span style="color:var(--sub);font-size:11px">${S.pdet&&S.pdet[p.id]?'▲':'▼'}</span></button>${S.pdet&&S.pdet[p.id]?`<div class="sub" style="padding:2px 0 4px">${[p.dong?p.dong+'동':'',p.ho?p.ho+'호':'',p.area?'전용 '+p.area+'㎡':''].filter(Boolean).join(' · ')||'동·호수 정보 없음'} · <button class="link" style="min-height:0;padding:0;font-size:12px" data-a="openprop" data-id="${p.id}">수정 ›</button></div>`:''}<div class="sub">현재 평가금액</div></div><button class="icb del" data-a="propdel" data-id="${p.id}" aria-label="${p.name} 삭제" style="position:absolute;top:10px;right:10px;width:30px;height:30px">${TRASH.replace(/width="18" height="18"/,'width="15" height="15"')}</button></div>
     <p class="num" style="font-size:28px;font-weight:700;margin:2px 0 2px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">${fmt(pn)}원<span class="badge2">${up>=0?'+':'−'}${Math.abs(up).toFixed(1)}%</span></p>
@@ -933,7 +935,7 @@ function propSave(){pfSave();const f=S.pf;
   if(nowChanged&&p.link)p.link.on=false;
   {const ks=parseInt(String(f.kbs||'').replace(/[^0-9]/g,''),10)||0,kj=parseInt(String(f.kbj||'').replace(/[^0-9]/g,''),10)||0;
    if(!ks&&!kj)delete p.kb;else{const o=p.kb||{};if(o.sale!==ks/10000||o.jeon!==kj/10000||!o.upd)p.kb={sale:ks/10000,jeon:kj/10000,upd:todayS()};}}
-  if(isNew||mort!==f.mort0){TX.forEach(t=>{if(t.cat===mortCatOf(p))t.pre=true});p.mortBase=mort/10000;p.mortDate='2026.12.11'}
+  if(isNew||mort!==f.mort0){TX.forEach(t=>{if(t.cat===mortCatOf(p))t.pre=true});p.mortBase=mort/10000;p.mortDate=NOW.iso.replace(/-/g,'.')}
   setPropItems(p,f.owner);
   S.propSheet=false;S.sub='부동산';toast('부동산을 저장했어요.');render()}
 function setPropItems(p,owner){
@@ -1300,7 +1302,7 @@ document.addEventListener('click',e=>{
   else if(a==='openmort'){S.mortSheet=true;S.mortT=b.dataset.k||'mort';S.sheetSeen=false}
   else if(a==='closemort')S.mortSheet=false;
   else if(a==='savemort'){const n=parseInt(($('#mamt').value||'').replace(/[^0-9]/g,''),10);if(!n){toast('잔액을 입력해 주세요.');return}
-    if(String(S.mortT).startsWith('p:')){const p=propById(S.mortT.slice(2));if(!p)return;TX.forEach(t=>{if(t.cat===mortCatOf(p))t.pre=true});p.mortBase=n/10000;p.mortDate='2026.12.11'}
+    if(String(S.mortT).startsWith('p:')){const p=propById(S.mortT.slice(2));if(!p)return;TX.forEach(t=>{if(t.cat===mortCatOf(p))t.pre=true});p.mortBase=n/10000;p.mortDate=NOW.iso.replace(/-/g,'.')}
     else{const d=DEBTS[+S.mortT];TX.forEach(t=>{if(t.cat==='대출상환 › '+d.sub)t.pre=true});d.base=n/10000}S.mortSheet=false;toast('기준 잔액을 저장했어요.');return}
   else if(a==='closestock')S.addStock=false;
   else if(a==='savestock'){sfCap();const f=S.stockForm;
